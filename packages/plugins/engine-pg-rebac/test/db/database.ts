@@ -16,18 +16,22 @@ export const skipWithoutDatabase = serverUrl
 
 const here = dirname(fileURLToPath(import.meta.url));
 
-/** pg_rebac's SQL at the commit these tests pin, and its digest: a moving branch never changes what they test. */
-const PINNED = "9e643e7d169e82d754239c491ca813c2a8515fdd";
-const DIGEST = "f8ae02c6e033b792a3af1410ee2ff45f7062d5a9d2a382736371281d043252ee";
+/**
+ * pg_rebac's SQL at the release these tests pin, and its digest (the release's SHA256SUMS line): a moving branch never
+ * changes what they test. The asset is the tag's SQL file behind a three-line generated header.
+ */
+const RELEASE = "v0.3.0";
+const ASSET = "pg_rebac--0.3.0.sql";
+const DIGEST = "653b7d663999df21305ff98daed3f6816c32cc23beed8111908b9fd478b82f98";
 
-/** The pinned SQL: the file `PG_REBAC_SQL` names, else fetched from pg_rebac's repository; either must match. */
+/** The pinned SQL: the file `PG_REBAC_SQL` names, else fetched from pg_rebac's release; either must match. */
 async function rebacSql(): Promise<string> {
   const path = process.env.PG_REBAC_SQL;
-  const url = `https://raw.githubusercontent.com/louvain-ai/pg_rebac/${PINNED}/sql/rebac.sql`;
+  const url = `https://github.com/louvain-ai/pg_rebac/releases/download/${RELEASE}/${ASSET}`;
   const text = path ? readFileSync(path, "utf8") : await (await fetch(url)).text();
   const digest = createHash("sha256").update(text).digest("hex");
   if (digest !== DIGEST)
-    throw new Error(`pg_rebac's SQL is not the pinned commit's (${path ?? url})`);
+    throw new Error(`pg_rebac's SQL is not the pinned release's (${path ?? url})`);
   return text;
 }
 

@@ -35,8 +35,8 @@ Signed-off-by: Your Name <you@example.com>
 ```
 
 `git commit -s` adds it from your `user.name` and `user.email`. The name and address must be the commit's author: the
-`dco` check fails a pull request with any commit that lacks a matching line. To sign commits you have already made,
-`git rebase --signoff main`, then push again with `git push --force-with-lease`.
+`dco` check fails a pull request with any commit that lacks a matching line (Dependabot's own version bumps aside).
+To sign commits you have already made, `git rebase --signoff main`, then push again with `git push --force-with-lease`.
 
 ## The README's diagrams
 

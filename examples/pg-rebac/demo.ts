@@ -21,8 +21,9 @@ import { pgRebac } from "@louvain/engine-pg-rebac";
 import postgres, { type Sql } from "postgres";
 
 const QUERY = "salary review";
-/** rebacd's lookup endpoint, as compose.yml publishes it on the loopback address. */
+/** rebacd's lookup endpoint, as compose.yml publishes it on the loopback address, and the token it requires there. */
 const LOOKUP = "http://127.0.0.1:7341";
+const LOOKUP_TOKEN = "example-only-lookup-token";
 
 /** Each collection's grant, as SpiceDB relationships on every container ingest filed it under. */
 const GRANTS: Record<string, string> = {
@@ -67,22 +68,33 @@ async function grant(sql: Sql, org: string): Promise<void> {
   });
 }
 
-/** Until rebacd has relayed every relationship to SpiceDB, so a first lookup asks a SpiceDB that holds them. */
+/**
+ * Until rebacd has relayed every relationship to SpiceDB, so a first lookup asks a SpiceDB that holds them, and is
+ * beating (the heartbeat is liveness only since pg_rebac 0.3.0; Watch currency is judged per reader).
+ */
 async function relayed(sql: Sql): Promise<void> {
   for (let tries = 0; tries < 60; tries++) {
     const [s] = await sql<
-      { pending: number }[]
-    >`select pending_outbox::int as pending from rebac.status()`;
-    if (s?.pending === 0) return;
+      { pending: number; stale: boolean }[]
+    >`select pending_outbox::int as pending, stale from rebac.status()`;
+    if (s?.pending === 0 && s.stale === false) return;
     await new Promise((done) => setTimeout(done, 500));
   }
-  throw new Error("rebacd did not relay the relationships within 30 s: docker compose logs rebacd");
+  throw new Error(
+    "rebacd did not relay the relationships and beat within 30 s: docker compose logs rebacd",
+  );
 }
 
 /** The same search as each person, printed; each one's titles, by name. */
 async function searchAs(org: string, people: string[]): Promise<Record<string, string[]>> {
   const store = openStore(databaseUrl(), storeSettings);
-  const host = { readableSet: pgRebac(store.sql, { tenantOf: (orgId) => orgId, lookup: LOOKUP }) };
+  const host = {
+    readableSet: pgRebac(store.sql, {
+      tenantOf: (orgId) => orgId,
+      lookup: LOOKUP,
+      lookupToken: LOOKUP_TOKEN,
+    }),
+  };
   const retriever = [vectorRetriever(), keywordRetriever(), figuresRetriever()];
   const plugins = await createPluginRegistry({ ...defineEngine({}), retriever });
   const engine = createEngine({

@@ -15,18 +15,31 @@ export type PgRebacOptions = {
   lookup?: string;
   /** How long a lookup may take, in milliseconds (default 5000). */
   lookupTimeoutMs?: number;
+  /** The bearer token rebacd's `lookup_token_env` names (pg_rebac 0.3.0), sent with every lookup. */
+  lookupToken?: string;
 };
 
 /**
- * Why a read needs rebacd before it can answer: the reader was never asked (RB404), or its set is older than
- * pg_rebac's freshness bound (RB503, hint `rebac_not_fresh`), which a lookup renews. Every other RB503 stays a throw.
+ * Why a read needs rebacd before it can answer: the reader was never asked (RB404), or its set is too old to trust and
+ * a lookup renews it (RB503): past pg_rebac's freshness bound (hint `rebac_not_fresh`), looked up before Watch last
+ * lost its position (hint `rebac_watch_gap`, pg_rebac 0.2.0; every reader on a daemon's first 0.2 start), or looked
+ * up before a dropped Watch stream's grace ran out (hint `rebac_watch`, pg_rebac 0.3.0: a reader looked up since
+ * reads on). Every other RB503 stays a throw: a daemon not beating (`rebac_stale`), a closure being rebuilt
+ * (`rebac_closure`), a grant node unavailable or over its cap (`rebac_node`).
  */
 type Ask = { readonly ask: "never asked" | "not fresh" };
 const NEVER_ASKED: Ask = { ask: "never asked" };
 const NOT_FRESH: Ask = { ask: "not fresh" };
+/**
+ * The RB503 hints a lookup of the one reader answers (pg_rebac's own hint text names `POST /lookup` for each), with
+ * the colon that ends each, so one never matches another by prefix.
+ */
+const RENEWED_BY_LOOKUP = ["rebac_not_fresh:", "rebac_watch_gap:", "rebac_watch:"];
 
 export function pgRebac(sql: Sql, options: PgRebacOptions): ReadableSetResolver {
-  const ask = options.lookup ? lookupAt(options.lookup, options.lookupTimeoutMs ?? 5_000) : null;
+  const ask = options.lookup
+    ? lookupAt(options.lookup, options.lookupTimeoutMs ?? 5_000, options.lookupToken)
+    : null;
   return {
     readableSet: (principal, orgId) =>
       readOrAsk(sql, ask, { tenant: options.tenantOf(orgId), principal }),
@@ -75,7 +88,11 @@ async function readSet(sql: Sql, tenant: string, principal: string): Promise<str
   } catch (err) {
     const { code, hint } = (err ?? {}) as { code?: unknown; hint?: unknown };
     if (code === "RB404") return NEVER_ASKED;
-    if (code === "RB503" && typeof hint === "string" && hint.startsWith("rebac_not_fresh"))
+    if (
+      code === "RB503" &&
+      typeof hint === "string" &&
+      RENEWED_BY_LOOKUP.some((h) => hint.startsWith(h))
+    )
       return NOT_FRESH;
     if (code === "RB503")
       throw new PermissionsUnavailable("pg_rebac cannot answer for this reader now", {

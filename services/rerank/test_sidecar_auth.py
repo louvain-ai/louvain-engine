@@ -35,6 +35,31 @@ def headers(authorization: str | None) -> Message:
     return message
 
 
+class TokenTests(unittest.TestCase):
+    """The bearer has ONE name, read by `token()` alone."""
+
+    def test_the_name_is_read_and_trimmed(self) -> None:
+        self.assertEqual(sidecar_auth.token({"LOUVAIN_SIDECAR_TOKEN": f" {TOKEN} "}), TOKEN)
+
+    def test_nothing_set_is_open_for_a_local_run(self) -> None:
+        self.assertEqual(sidecar_auth.token({}), "")
+        self.assertEqual(sidecar_auth.token({"LOUVAIN_SIDECAR_TOKEN": "  "}), "")
+
+    def test_another_name_alone_refuses_to_start(self) -> None:
+        # Compose writes an unset LOUVAIN_ value as "": a token under another prefix beside it ran an open sidecar.
+        for environ in (
+            {"OLD_SIDECAR_TOKEN": TOKEN},
+            {"LOUVAIN_SIDECAR_TOKEN": "", "OLD_SIDECAR_TOKEN": TOKEN},
+            {"LOUVAIN_SIDECAR_TOKEN": "  ", "OLD_SIDECAR_TOKEN": TOKEN},
+        ):
+            with self.assertRaises(SystemExit) as refused:
+                sidecar_auth.token(environ)
+            self.assertIn("LOUVAIN_SIDECAR_TOKEN", str(refused.exception.code))
+        self.assertEqual(
+            sidecar_auth.token({"LOUVAIN_SIDECAR_TOKEN": TOKEN, "OLD_SIDECAR_TOKEN": "other"}), TOKEN
+        )
+
+
 class AuthorizedTests(unittest.TestCase):
     def test_no_token_configured_is_open(self) -> None:
         self.assertTrue(sidecar_auth.authorized(headers(None), ""))
