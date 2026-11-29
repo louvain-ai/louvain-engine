@@ -60,7 +60,7 @@ PORT = int(os.environ.get("PORT", "8095"))
 BM25_DIR = setting("BM25_DIR", "./.bm25-index")
 BM25_HEAP_MB = int(setting("BM25_HEAP_MB", "512"))
 # The shared bearer (`sidecar_auth.py`). Empty is open, for a local run.
-SIDECAR_TOKEN = setting("SIDECAR_TOKEN", "")
+SIDECAR_TOKEN = sidecar_auth.token(os.environ)
 ORGS = Orgs(
     BM25_DIR,
     BM25_HEAP_MB,

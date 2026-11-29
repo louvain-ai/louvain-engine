@@ -1,4 +1,6 @@
-# rebacd for this example: SpiceDB by its Compose name, the lookup endpoint inside the Compose network (published on
-# the loopback address by compose.yml, for the demo).
+# rebacd for this example: SpiceDB by its Compose name (plaintext, which pg_rebac 0.3.0 allows to a private address,
+# with a warning), and the lookup endpoint inside the Compose network (published on the loopback address by
+# compose.yml, for the demo), so it takes a bearer token.
 spicedb_endpoint = "http://spicedb:50051"
 listen = "0.0.0.0:7341"
+lookup_token_env = "REBACD_LOOKUP_TOKEN"

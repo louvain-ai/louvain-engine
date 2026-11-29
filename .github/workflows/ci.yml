@@ -6,7 +6,8 @@
 # `database`: Postgres and the keyword index, and the engine's database tests (packages/engine/test/db): what each search answers and
 # the SQL text each read sends, recorded, on a database each test builds from db/baseline.sql.
 # `dco` (pull requests only): every commit of the pull request carries a `Signed-off-by:` trailer naming its own author,
-# the Developer Certificate of Origin (CONTRIBUTING.md, "Sign your commits").
+# the Developer Certificate of Origin (CONTRIBUTING.md, "Sign your commits"). Dependabot's commits are the one
+# exception: a bot cannot certify the DCO, and its version bumps carry no authored code.
 name: ci
 on:
   push:
@@ -23,14 +24,18 @@ jobs:
         with:
           fetch-depth: 0
       # Each commit between the base and the pull request's head needs a sign-off whose name and address are the
-      # commit's author (letter case aside). The two commits arrive as environment, never as script text.
+      # commit's author (letter case aside), except a Dependabot commit in a pull request Dependabot opened. The values
+      # arrive as environment, never as script text.
       - env:
           BASE: ${{ github.event.pull_request.base.sha }}
           HEAD: ${{ github.event.pull_request.head.sha }}
+          OPENER: ${{ github.event.pull_request.user.login }}
+          DEPENDABOT: "dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>"
         run: |
           missing=0
           for commit in $(git rev-list "$BASE..$HEAD"); do
             author="$(git log -1 --format='%an <%ae>' "$commit")"
+            if [ "$OPENER" = "dependabot[bot]" ] && [ "$author" = "$DEPENDABOT" ]; then continue; fi
             if ! git log -1 --format='%(trailers:key=Signed-off-by,valueonly)' "$commit" | grep -qixF -- "$author"; then
               printf '%s\n' "::error::$(git log -1 --format='%h %s' "$commit"): no 'Signed-off-by: $author'"
               missing=1

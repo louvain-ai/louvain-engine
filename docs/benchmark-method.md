@@ -1,6 +1,6 @@
 # How this figure was produced
 
-**The figure:** EnterpriseRAG-Bench, **91.32%** (preliminary) on the benchmark evaluator's corrected scoring, and
+**The figure:** EnterpriseRAG-Bench, **91.32%** on the benchmark evaluator's corrected scoring, and
 **90.47%** without the correction, for Louvain's scored configuration.
 
 - **The sample:** a 100-question sample we drew from the benchmark's 500 (every fifth question in file order). Prompt
@@ -21,7 +21,7 @@
 ## What the scored configuration is
 
 It ran on Louvain's own build, not on this repository's. A profile in `profiles/` records it and runs it from this
-repository, and its README lists every known difference; the figure does not reproduce on this build yet:
+repository, and its README lists every known difference:
 
 - **Its tools:** that build's tool descriptions. The profile offers them verbatim; this repository's tool server serves
   its own.

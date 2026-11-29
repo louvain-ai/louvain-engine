@@ -96,7 +96,7 @@ PORT = int(os.environ.get("PORT", "8090"))
 MAX_TEXTS = 256
 MAX_TOKENS = 512
 # The shared bearer (`sidecar_auth.py`). Empty is open.
-SIDECAR_TOKEN = setting("SIDECAR_TOKEN", "")
+SIDECAR_TOKEN = sidecar_auth.token(os.environ)
 
 # One inference at a time by default, and a bounded queue in front of it. This is throughput, not caution: onnxruntime
 # already uses every core for one batch, so N requests run at once all slow down together until callers time out.

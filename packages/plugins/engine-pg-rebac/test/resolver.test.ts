@@ -34,12 +34,14 @@ function pool(answers: Answer[]) {
 const tenantOf = (orgId: string) => `t-${orgId}`;
 
 let lookups: { tenant: string; principal: string }[] = [];
+let authorizations: (string | undefined)[] = [];
 let status = 200;
 let url = "";
 const daemon = createServer(async (req, res) => {
   let raw = "";
   for await (const chunk of req) raw += chunk;
   lookups.push(JSON.parse(raw));
+  authorizations.push(req.headers.authorization);
   res.writeHead(status, { "content-type": "application/json" }).end("{}");
 });
 before(async () => {
@@ -139,4 +141,71 @@ test("a set past pg_rebac's freshness bound is renewed by one lookup; without re
     pgRebac(still.sql, { tenantOf, lookup: url }).readableSet("ivy", ORG),
     PermissionsUnavailable,
   );
+});
+
+test("a set looked up before Watch lost its position (pg_rebac 0.2.0's gap) is renewed by one lookup too", async () => {
+  lookups = [];
+  status = 200;
+  const gap = {
+    code: "RB503",
+    hint: "rebac_watch_gap: the sweep the daemon forced, or POST /lookup, re-projects it",
+  };
+  const renewed = pool([gap, { breadth: 1, set: ["ingest/handbook/a"] }]);
+  const set = await pgRebac(renewed.sql, { tenantOf, lookup: url }).readableSet("jun", ORG);
+  assert.deepEqual(set, ["ingest/handbook/a"]);
+  assert.equal(lookups.length, 1);
+  const still = pool([gap, gap]);
+  await assert.rejects(
+    pgRebac(still.sql, { tenantOf, lookup: url }).readableSet("jun", ORG),
+    PermissionsUnavailable,
+  );
+  // A daemon not beating is not renewed by asking it: unavailable at once, with no lookup.
+  lookups = [];
+  const down = pool([
+    { code: "RB503", hint: "rebac_stale: check that rebacd is running and can reach SpiceDB" },
+  ]);
+  await assert.rejects(
+    pgRebac(down.sql, { tenantOf, lookup: url }).readableSet("jun", ORG),
+    PermissionsUnavailable,
+  );
+  assert.equal(lookups.length, 0);
+});
+
+test("a set looked up before a dropped Watch stream's grace ran out (pg_rebac 0.3.0) is renewed by one lookup", async () => {
+  lookups = [];
+  status = 200;
+  const grace = {
+    code: "RB503",
+    hint: "rebac_watch: rebacd reconnects Watch; POST /lookup re-projects this principal now",
+  };
+  const renewed = pool([grace, { breadth: 1, set: ["ingest/handbook/a"] }]);
+  const set = await pgRebac(renewed.sql, { tenantOf, lookup: url }).readableSet("kai", ORG);
+  assert.deepEqual(set, ["ingest/handbook/a"]);
+  assert.equal(lookups.length, 1);
+  // A closure being rebuilt, or a grant node unavailable or over its cap, is not the reader's to renew.
+  lookups = [];
+  for (const hint of [
+    "rebac_closure: rebacd re-derives the closure and rebuilds; see rebac.closure_state",
+    "rebac_node: the node is re-projected by the daemon, or its cap raised",
+  ]) {
+    const { sql } = pool([{ code: "RB503", hint }]);
+    await assert.rejects(
+      pgRebac(sql, { tenantOf, lookup: url }).readableSet("kai", ORG),
+      PermissionsUnavailable,
+    );
+  }
+  assert.equal(lookups.length, 0);
+});
+
+test("a lookup carries rebacd's bearer token when one is given, and none otherwise", async () => {
+  status = 200;
+  authorizations = [];
+  const asked = pool([{ code: "RB404" }, { breadth: 0, set: [] }]);
+  await pgRebac(asked.sql, { tenantOf, lookup: url, lookupToken: "s3cret" }).readableSet(
+    "lee",
+    ORG,
+  );
+  const bare = pool([{ code: "RB404" }, { breadth: 0, set: [] }]);
+  await pgRebac(bare.sql, { tenantOf, lookup: url }).readableSet("lee", ORG);
+  assert.deepEqual(authorizations, ["Bearer s3cret", undefined]);
 });

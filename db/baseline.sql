@@ -88,7 +88,7 @@ create table event_log (
   occurred_precision text,
   first_indexed_at timestamp with time zone,
   version_rank timestamp with time zone
-);
+) with (autovacuum_vacuum_scale_factor=0.02, autovacuum_vacuum_threshold=5000, autovacuum_vacuum_insert_scale_factor=0.02, autovacuum_analyze_scale_factor=0.02, autovacuum_vacuum_cost_limit=1000);
 create table ingest_collection (
   org_id uuid not null,
   collection text not null,

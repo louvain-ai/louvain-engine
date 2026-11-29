@@ -76,7 +76,7 @@ if QWEN3_DTYPE not in ("float32", "bfloat16"):
 BUSY_MS = int(setting("RERANK_BUSY_MS", "8000"))
 MAX_DOCUMENTS = 200
 # The shared bearer (`sidecar_auth.py`). Empty is open.
-SIDECAR_TOKEN = setting("SIDECAR_TOKEN", "")
+SIDECAR_TOKEN = sidecar_auth.token(os.environ)
 
 _model = None
 _tokenizer = None
