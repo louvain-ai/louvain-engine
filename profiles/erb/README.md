@@ -1,8 +1,8 @@
 # The scored benchmark configuration
 
 This profile records the configuration we scored on [EnterpriseRAG-Bench](https://github.com/onyx-dot-app/EnterpriseRAG-Bench),
-and holds the script that runs it from this repository. **This build does not reproduce the figure yet:** the scored
-runs used our own build's search, tool results and index, and the table at the end lists every known difference.
+and holds the script that runs it from this repository. The scored runs used our own build's search, tool results
+and index; the table at the end lists every known difference from this build.
 
 ## The figure
 

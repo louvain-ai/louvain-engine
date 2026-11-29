@@ -32,8 +32,25 @@ The first person to search is looked up through rebacd (pg_rebac's `RB404`, neve
 stops, pg_rebac refuses every read within five seconds (`RB503`), and the search fails with `PermissionsUnavailable`
 instead of returning less (the package's database tests show it through the engine's fence).
 
-The first run builds rebacd from pg_rebac's repository (`PG_REBAC_REF` pins the commit). To stop the example's
-services, then the engine's:
+Both halves are pg_rebac 0.3.0: rebacd is its release image, pinned by digest in `compose.yml`, and the SQL is the
+v0.3.0 tag's SQL file (`PG_REBAC_REF` pins the commit). rebacd follows SpiceDB's Watch (pg_rebac's default),
+so a relationship removed straight in SpiceDB is narrowed as it is delivered. If the stream drops, a reader looked up
+since keeps reading, and everyone else is refused (`RB503`, hint `rebac_watch`) once the five-second grace has passed;
+the resolver then looks that reader up once and reads again. A grant to a group (`handbook` here) is held once by its
+grant node and read by every member through it.
+
+rebacd's `/lookup` takes a bearer token (`lookup_token_env` in `rebac.toml`; the example's throwaway is in
+`compose.yml`), which `demo.ts` passes to the resolver as `lookupToken`.
+
+**Upgrading an earlier run** (pg_rebac 0.1 or 0.2): run `run.sh` again. It rebuilds the SQL image at the new commit,
+pulls the new rebacd, stops the old one, re-runs pg_rebac's SQL file (idempotent: it adds what 0.3.0 needs and keeps
+every row) and then starts the new rebacd. The first 0.3 install forces a full sweep and has rebacd re-read the relationships of every `tenant`
+once, which moves group grants under their nodes; reads stay correct meanwhile on the rows already projected. From 0.1, the
+first start also records a Watch gap, so every set looked up before it is refused (`RB503`, hint `rebac_watch_gap`)
+until it is re-projected; meanwhile the resolver looks each reader up once, as for a set past the freshness bound, so
+a search still answers. The engine's own schema is unchanged: no `./engine reindex` is needed.
+
+To stop the example's services, then the engine's:
 
 ```sh
 export LOUVAIN_PG_PASSWORD="$(cat .engine/db-password)" LOUVAIN_SIDECAR_TOKEN="$(cat .engine/sidecar-token)"

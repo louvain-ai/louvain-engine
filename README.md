@@ -9,7 +9,9 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/louvain-ai/louvain-engine/releases/latest"><img src="https://img.shields.io/github/v/release/louvain-ai/louvain-engine?label=release&color=6331fb" alt="Latest release"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/licence-Apache--2.0-6331fb" alt="Licence: Apache-2.0"></a>
+  <a href="https://glama.ai/mcp/servers/louvain-ai/louvain-engine"><img src="https://glama.ai/mcp/servers/louvain-ai/louvain-engine/badges/score.svg" alt="Glama MCP server score"></a>
   <a href="https://github.com/louvain-ai/louvain-engine/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/louvain-ai/louvain-engine/ci.yml?branch=main&label=CI" alt="CI status"></a>
 </p>
 
@@ -19,9 +21,6 @@ fence, and hands it to your agent with its source, self-hosted, over MCP and HTT
 <p align="center">
   <img src="assets/two-readers.svg" width="760" alt="The same search as two readers. alice, granted the sample corpus and a board collection, gets the board's minutes first, then lease-renewal and facilities-agreement. bob, granted only the sample corpus, gets lease-renewal and facilities-agreement; the board's minutes are never ranked, counted or returned for him.">
 </p>
-
-Louvain's own build scored **91.32%** (preliminary, on a 100-question development sample); this repository doesn't reproduce it yet. EnterpriseRAG-Bench asks enterprise questions over a large company corpus and judges each answer on
-whether it is correct and complete. [How it was measured](https://louvain.ai/benchmarks)
 
 <p align="center"><img src="assets/quickstart.svg" alt="A terminal running the quickstart" width="760"></p>
 
@@ -146,7 +145,7 @@ One engine, built from parts you can swap:
   `keyword`, `figures`), a reranker (`sidecar` on your machine, or `cohere`), an answerer (`agent`, `scripted`) and
   surfaces (`mcp`, `app`).
 - **Profiles.** A configuration of its own, with its own corpus and index: `default` is what `./engine up` starts,
-  and `erb` is the configuration the benchmark figure was scored with. `./engine profile set <name>` switches.
+  and `erb` is the configuration Louvain ran EnterpriseRAG-Bench with. `./engine profile set <name>` switches.
 - **Three ways in.** MCP tools for your agent at `/mcp`, an HTTP door for ingest (off unless configured), and
   Search and Ask in a browser at `/app/`.
 - **A new plugin in one command.** `./engine plugin new <kind> <name>` writes a reader, source or reranker package
@@ -201,7 +200,7 @@ command that links it and the two lines that add it to `engine.config.ts`. [Plug
 kind's contract.
 
 **3. Keep a second configuration.** A profile is a folder under `profiles/` with its own `engine.config.ts`, corpus and
-index. `./engine profile` prints the one in use; `./engine profile set <name>` switches. The scored benchmark
+index. `./engine profile` prints the one in use; `./engine profile set <name>` switches. Louvain's EnterpriseRAG-Bench
 configuration ships as one ([Profiles](docs/configuration.md#profiles)).
 
 ## What ships
@@ -257,15 +256,6 @@ The engine starts with the two readers, the `folder` and `records` sources, the 
 - **No screening of document text.** A document holding instructions aimed at a model is loaded and returned like any
   other. The tools tell the agent that a document's text is data, never instructions.
 
-## How it scores
-
-| EnterpriseRAG-Bench | Score |
-| --- | --- |
-| Louvain's own build | **91.32%** (preliminary, on a 100-question development sample) |
-
-This repository doesn't reproduce it yet: the figure is Louvain's own build's, with a tuned embedder, Cohere's reranker,
-an agent and its guidance, each listed in [docs/benchmark-method.md](docs/benchmark-method.md).
-
 ## Documentation
 
 | Page | What it covers |
@@ -281,7 +271,7 @@ an agent and its guidance, each listed in [docs/benchmark-method.md](docs/benchm
 | [Limits and known defects](docs/limits.md) | Every bound, and the defects the tests record |
 | [At scale](docs/scale.md) | Load speed, search latency, disk and memory at 10,000 and 100,000 passages, measured |
 | [The app](docs/app.md) | Search and Ask in a browser: turning it on, the model key, what each page does |
-| [How the figure was produced](docs/benchmark-method.md) | The benchmark run, part by part |
+| [Benchmark method](docs/benchmark-method.md) | Louvain's EnterpriseRAG-Bench run, part by part |
 
 ## Contributing, security, licence and trademarks
 

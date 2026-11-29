@@ -400,10 +400,55 @@ def auth_checks() -> None:
             check("the boot line never prints the token", token not in boot, boot)
 
 
+def legacy_token_checks() -> None:
+    """A bearer under a legacy name alone (any `*_SIDECAR_TOKEN` but the one) never serves an open sidecar.
+
+    The API once counted the legacy prefix's name as configured while this sidecar read only the one name and ran open.
+    The bearer now has one name (`sidecar_auth.token()`), and a token under any other name with that one empty refuses
+    the start: the process exits before it listens, so an unauthenticated `/search` is never answered.
+    """
+    port = free_port()
+    secret = "legacy-sidecar-token-0123456789abcdef"
+    with tempfile.TemporaryDirectory(prefix="bm25-legacy-token-test-") as tmpdir:
+        env = {
+            "PORT": str(port),
+            "LOUVAIN_BM25_DIR": tmpdir,
+            "LOUVAIN_BM25_HEAP_MB": "64",
+            "LOUVAIN_SIDECAR_TOKEN": "",  # compose writes an unset optional as an empty string
+            "OLD_SIDECAR_TOKEN": secret,
+        }
+        proc = subprocess.Popen(
+            [sys.executable, str(Path(__file__).parent / "bm25.py")],
+            env=env,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+        )
+        try:
+            code = proc.wait(timeout=30)
+        except subprocess.TimeoutExpired:
+            stop(proc)
+            check("a legacy-only token refuses to start", False, "bm25.py kept running with a legacy-named token alone")
+            return
+        out = (proc.stdout.read() if proc.stdout else b"").decode()
+        check("a legacy-only token refuses to start", code != 0, f"exit {code}: {out}")
+        check("the refusal names the one bearer setting", "LOUVAIN_SIDECAR_TOKEN" in out, out)
+        check("the refusal never prints the token", secret not in out, out)
+        try:
+            request(f"http://{HOST}:{port}", "POST", "/search", {"org": "org-alpha", "containers": ["cont-a"], "query": "x"})
+            answered = True
+        except urllib.error.HTTPError:
+            answered = True
+        except (urllib.error.URLError, ConnectionRefusedError, OSError):
+            answered = False
+        check("nothing answers an unauthenticated search on its port", not answered)
+        print("all bm25 legacy-token checks passed")
+
+
 if __name__ == "__main__":
     try:
         main()
         auth_checks()
+        legacy_token_checks()
     except Exception as err:  # noqa: BLE001 - top-level: report and fail the run
         print(f"{type(err).__name__}: {err}", file=sys.stderr)
         sys.exit(1)

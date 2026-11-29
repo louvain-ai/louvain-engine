@@ -117,6 +117,56 @@ describe("pgRebac on pg_rebac's SQL", { skip: skipWithoutDatabase }, () => {
     }
   });
 
+  test("a set looked up before Watch lost its position (0.2.0's gap) is renewed through rebacd, and is unavailable without it", async () => {
+    await project(org, "gina", [PAYROLL]);
+    // What a live daemon records when it cannot resume Watch (on its first 0.2 start, for one).
+    await sql`select rebac.watch_restarted('restarted-at-head')`;
+    try {
+      await assert.rejects(
+        pgRebac(sql, { tenantOf }).readableSet("gina", org),
+        PermissionsUnavailable,
+      );
+      const daemon = await standIn(async (body) => project(body.tenant, body.principal, [PAYROLL]));
+      try {
+        const lookup = `http://127.0.0.1:${(daemon.address() as AddressInfo).port}`;
+        assert.deepEqual(await pgRebac(sql, { tenantOf, lookup }).readableSet("gina", org), [
+          PAYROLL,
+        ]);
+      } finally {
+        daemon.close();
+      }
+    } finally {
+      // The gap covers every reader projected before it; the tests after this one read those.
+      await sql`update rebac.watch_state set gap_at = null where scope = 'watch_applied'`;
+    }
+  });
+
+  test("a grant to a group is read through its grant node (pg_rebac 0.3.0), once, beside the reader's own rows", async () => {
+    const node = "#group:all-staff#member";
+    // The node is projected like a reader; a member records it from their own lookup and keeps only their own rows,
+    // here one the node also holds (as a set projected per reader before the upgrade would).
+    await project(org, node, [HANDBOOK]);
+    await sql.begin(async (tx) => {
+      await tx`select rebac.lock_principal(${org}, 'hana')`;
+      await tx`select rebac.project(${org}, 'hana', ${[HANDBOOK, PAYROLL]}::text[], null, 'live', now(), ${[node]}::text[])`;
+    });
+    assert.deepEqual(
+      await pgRebac(sql, { tenantOf }).readableSet("hana", org),
+      [PAYROLL, HANDBOOK].sort(),
+    );
+    // A member with no rows of their own reads the node's, and is not told "nothing" by the breadth check.
+    await sql.begin(async (tx) => {
+      await tx`select rebac.lock_principal(${org}, 'ivan')`;
+      await tx`select rebac.project(${org}, 'ivan', ${[]}::text[], null, 'live', now(), ${[node]}::text[])`;
+    });
+    assert.deepEqual(await pgRebac(sql, { tenantOf }).readableSet("ivan", org), [HANDBOOK]);
+    // Nobody reads as a node.
+    await assert.rejects(
+      pgRebac(sql, { tenantOf }).readableSet(node, org),
+      (err: Error & { code?: string }) => err.code === "RB400",
+    );
+  });
+
   test("through the engine's fence: a set reads, nothing reads nothing, and unavailable fails the read", async () => {
     const store = openStore(db.url, storeSettings);
     const host: Host = { readableSet: pgRebac(store.sql, { tenantOf }) };

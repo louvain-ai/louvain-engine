@@ -21,6 +21,8 @@ const engine = createEngine({ store, embedder: embedderFor(host), plugins, host,
 - `lookup` is rebacd's address. A reader pg_rebac was never asked about is looked up there once, then read again.
   Without it, such a reader fails closed.
 - `lookupTimeoutMs` bounds that lookup (default 5000).
+- `lookupToken` is the bearer token rebacd requires when its `lookup_token_env` names one (pg_rebac 0.3.0). Without
+  it such a daemon answers 401, and the read is unavailable.
 
 A reader reads as their reader name, SpiceDB's `user:<t>/<name>`, and a container is the engine's own id
 (`ingest/<collection>/<folder>`), written as `container:<t>/<id>`, where `<t>` is what `tenantOf` gives.
@@ -32,8 +34,8 @@ A reader reads as their reader name, SpiceDB's `user:<t>/<name>`, and a containe
 | A set | the set | fenced to it |
 | Asked, and nothing (an empty set, a retired reader) | `[]` | reads nothing |
 | Never asked (`RB404`) | asks rebacd once, then reads again; still unknown, `ReaderNotProjected` | fails |
-| Too old (`RB503`, hint `rebac_not_fresh`: past pg_rebac's freshness bound) | asks rebacd once, then reads again; still old, `PermissionsUnavailable` | fails |
-| Unavailable (any other `RB503`: a daemon not beating, a schema change being rebuilt, a cap, a lookup SpiceDB could not answer) | `PermissionsUnavailable` | fails |
+| Too old (`RB503`, hint `rebac_not_fresh`: past pg_rebac's freshness bound; `rebac_watch_gap`: looked up before Watch last lost its position, pg_rebac 0.2.0; or `rebac_watch`: looked up before a dropped Watch stream's grace ran out, pg_rebac 0.3.0) | asks rebacd once, then reads again; still old, `PermissionsUnavailable` | fails |
+| Unavailable (any other `RB503`: a daemon not beating, a schema change being rebuilt, a grant node unavailable or over its cap, a cap, a lookup SpiceDB could not answer) | `PermissionsUnavailable` | fails |
 
 A failed read is a failed tool call, never an empty page. Any other error (a missing `rebac.tenant` is `RB400`) is thrown as
 it came. `rebac.tenant` is set with `set_config(..., true)` inside one transaction per resolution, so a pooled connection
@@ -46,7 +48,7 @@ passed on.
 ## Tests
 
 `pnpm test` runs the three answers against a stand-in pool. `pnpm test:db`, with `TEST_AUTH_DATABASE_URL` naming a
-Postgres server with pgvector, runs them on pg_rebac's own SQL, at the commit `test/db/database.ts` pins (fetched, or the file `PG_REBAC_SQL`
-names, checked against its digest either way), and through the
+Postgres server with pgvector, runs them on pg_rebac's own SQL, the release asset `test/db/database.ts` pins (0.3.0;
+fetched, or the file `PG_REBAC_SQL` names, checked against its digest either way), and through the
 engine's fence. [`examples/pg-rebac`](../../../examples/pg-rebac) runs the whole stack: SpiceDB, rebacd and two people
 seeing different results.
