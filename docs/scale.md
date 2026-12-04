@@ -3,7 +3,8 @@
 **In short:** on a six-core desktop CPU, 10,000 passages load in 51 minutes with the default embedder and search in
 under 250 ms at the 95th percentile. 100,000 passages, loaded without the embedder, take 32 minutes and 1.6 GB of disk,
 and a keyword search takes about 0.6 s. The embedder sets the load speed. Each row below was measured; no row is
-estimated from another.
+estimated from another. The CPU embedder sets the pace of a load (3.3 passages a second here); for a bulk load, serve an
+embedder on a GPU at `LOUVAIN_EMBEDDINGS_URL` ([Configuration](configuration.md#how-fast-documents-are-embedded)).
 
 ## The machine
 
@@ -19,7 +20,7 @@ once, so 10,000 has 49), and each target gets three queries:
 
 - **keywords**: two of its rarer words;
 - **key**: its key;
-- **question**: "What do the *title* say?".
+- **question**: "What does *title* say?".
 
 The first 10 queries run once as an untimed warm-up, then every query runs once, timed, one at a time. **Found**
 counts the queries whose target is among the page's documents. A keywords query often misses because other documents

@@ -307,3 +307,40 @@ test("two embedders share nothing: one's outage, statement and probe are its own
   );
   assert.deepEqual(seen, ["down"]);
 });
+
+test("LOUVAIN_EMBEDDINGS_BULK_IN_PROCESS: indexing embeds in process, queries still reach the sidecar, the space is local", async () => {
+  const local: string[][] = [];
+  const e = createEmbedder(settingsOf({ ...SIDECAR, LOUVAIN_EMBEDDINGS_BULK_IN_PROCESS: "true" }), {
+    local: async (texts) => {
+      local.push(texts);
+      return texts.map(() => unit());
+    },
+  });
+  await withFetch(
+    () => Response.json({ vectors: [unit()] }),
+    async (calls) => {
+      assert.equal((await e.embed(["a passage"], "bulk")).length, 1);
+      assert.equal(calls.length, 0, "indexing never reaches the sidecar");
+      assert.deepEqual(local, [["a passage"]]);
+      await e.embedQuery("a question");
+      assert.equal(calls.length, 1, "a query takes the interactive lane");
+      assert.equal(local.length, 1);
+      const space = await e.space();
+      assert.equal(space?.detail.producer, "in-process");
+      assert.equal(calls.length, 1, "the space is read without asking the sidecar");
+    },
+  );
+});
+
+test("without LOUVAIN_EMBEDDINGS_BULK_IN_PROCESS, indexing reaches the sidecar as before", async () => {
+  const e = createEmbedder(settingsOf(SIDECAR), {
+    local: async () => assert.fail("the in-process model was used"),
+  });
+  await withFetch(
+    () => Response.json({ vectors: [unit()] }),
+    async (calls) => {
+      await e.embed(["a passage"], "bulk");
+      assert.equal(calls.length, 1);
+    },
+  );
+});

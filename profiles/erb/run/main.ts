@@ -1,14 +1,16 @@
 /**
  * One profile's run, from this repository: `npx tsx profiles/<profile>/run.ts <step> [options]`, the steps
  * in order `prepare`, `up`, `load`, `check`, `ask`, `judge` (`../README.md` says what each does and costs).
- * Options: `--guidance` prec-v4b (default) or prec-v3; `--sample` all (default) or every-fifth; `--out` (`run/` in the
- * profile's state); `--engine` (http://127.0.0.1:8080); `--budget-usd`, `--price-in` and `--price-out` (US$ a million
- * tokens, required by `ask`); `--dry-run`; `--keep-held-out`; `--rejudge-failed`; `--python`. Keys come from the
+ * Options: `--guidance` prec-v3 (default), prec-b1 or prec-v4b; `--sample` all (default) or every-fifth; `--units`
+ * message (default) or thread, how `prepare` loads mail and chat; `--out` (`run/` in the profile's state); `--engine`
+ * (http://127.0.0.1:8080); `--budget-usd`, `--price-in` and `--price-out` (US$ a million tokens, required by `ask`);
+ * `--dry-run`; `--keep-held-out`; `--rejudge-failed`; `--python`. Keys come from the
  * environment, never a file.
  */
 import { basename, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { GUIDANCES, type Guidance } from "../text/index.js";
+import { UNITS, type Units } from "./corpus/split.js";
 import { judge } from "./judge.js";
 import { JUDGE_MODEL } from "./scored.js";
 import { ask, check } from "./start.js";
@@ -21,8 +23,9 @@ const parsed = (out: string) =>
   parseArgs({
     allowPositionals: true,
     options: {
-      guidance: { type: "string", default: "prec-v4b" },
+      guidance: { type: "string", default: GUIDANCES[0] },
       sample: { type: "string", default: "all" },
+      units: { type: "string", default: UNITS[0] },
       out: { type: "string", default: out },
       engine: { type: "string", default: "http://127.0.0.1:8080" },
       python: { type: "string", default: "python3" },
@@ -61,7 +64,7 @@ type Run = { place: Place; v: Values; variant: Variant };
 
 async function main(step: string | undefined, run: Run): Promise<number> {
   const { place, v, variant } = run;
-  if (step === "prepare") await prepare(place, v["keep-held-out"]);
+  if (step === "prepare") await prepare(place, v["keep-held-out"], unitsOf(v.units));
   else if (step === "up") up(place);
   else if (step === "load") await load(place);
   else if (step === "check") await check(place, v.engine, variant);
@@ -100,6 +103,11 @@ function askStep({ place, v, variant }: Run): Promise<number> {
     variant,
   };
   return ask(place, options, { usd: number(v, "budget-usd"), prices });
+}
+
+function unitsOf(units: string | undefined): Units {
+  if (!UNITS.includes(units as Units)) throw new Error(`--units is one of ${UNITS.join(", ")}`);
+  return units as Units;
 }
 
 /** A required number, or the run stops naming the option; a dry run needs none. */

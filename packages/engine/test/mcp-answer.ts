@@ -30,7 +30,7 @@ export async function askServer(
   const read = {
     tools: () => tools,
     tool: run,
-    counts: async () => ({ documents: 0, collections: [] }),
+    counts: async () => ({ documents: 0, collections: [], bounded: false }),
     answerer: null,
   };
   const headers = new Headers();

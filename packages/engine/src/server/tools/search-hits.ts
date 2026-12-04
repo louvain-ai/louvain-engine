@@ -9,7 +9,7 @@ import type { LinkTo } from "./presentation.js";
 /**
  * Who wrote a source, for a model. A person's source names its author. An agent's is flagged
  * `writtenByAgent` and names which agent and on whose behalf (`generatedBy`) — never its record's author,
- * which for a saved file is Louvain's uploader and never the person, and never the person alone as though
+ * which for a saved file is the uploading service and never the person, and never the person alone as though
  * they wrote it. `generatedBy` is absent on a file read before it was stamped.
  */
 export function authorOf(source: Pick<SourceSummary, "author" | "generated" | "generatedBy">) {

@@ -1,17 +1,30 @@
 /**
- * The host: who may read what and how sidecars are reached, a deployment's answers in one type (what a search reads is
- * a plugin, `search/retriever.ts`). A deployment hands it to the engine it builds (`createEngine`), whose reads ask its
- * resolver through their context. The readable set is REQUIRED, because a default would be a wider read; the sidecars
- * fall back to plain ones.
+ * The host: who may read what and how sidecars are reached, a deployment's answers in one type, handed to the engine it
+ * builds (`createEngine`). The readable set is REQUIRED, because a default would be a wider read.
  */
 
 /**
- * Who may read what. Fail closed: a store it cannot reach is a throw, never `[]` (a reader of nothing) and never a
- * default (a wider read than the deployment's). A read's context is made with one resolver and never swaps it.
+ * A reader's set as a relation: a set-returning SQL function the host registered, and its arguments for one reader.
+ * Every fenced query joins it (`container in (select … from fn(…))`): Zanzibar's materialized index, read in place.
  */
+export type ReadableRelation = {
+  /** The function, schema-qualified or not. Refused unless the resolver's `relations` registers it. */
+  readonly fn: string;
+  /** Bound as parameters of the function's declared types, never spliced; an object is a `jsonb` one. */
+  readonly args: readonly (string | readonly string[] | Readonly<Record<string, string>>)[];
+  /** Session settings the function reads, each required by the query that joins it, and never set by the engine. */
+  readonly settings?: Readonly<Record<string, string>>;
+};
+
+/** A reader's containers: the relation that yields them, or a list, for a host that cannot express one. */
+export type ReadableSet = ReadableRelation | readonly string[];
+
+/** Who may read what. A read's context is made with one resolver and never swaps it. */
 export type ReadableSetResolver = {
-  /** The containers this viewer may read. A store it cannot reach is a throw, never an empty set. */
-  readableSet(principal: string, orgId: string): Promise<string[]>;
+  /** The containers this viewer may read. A store it cannot reach is a throw, never `[]` and never a default. */
+  readableSet(principal: string, orgId: string): Promise<ReadableSet>;
+  /** The functions a relation may name, fixed in code by the host; absent, it answers with lists only. */
+  readonly relations?: readonly string[];
   /** Records admitted to this viewer whatever their container; `[]` where the host admits none. */
   admitted(principal: string, orgId: string): string[];
 };

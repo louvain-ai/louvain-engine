@@ -145,7 +145,8 @@ One engine, built from parts you can swap:
   `keyword`, `figures`), a reranker (`sidecar` on your machine, or `cohere`), an answerer (`agent`, `scripted`) and
   surfaces (`mcp`, `app`).
 - **Profiles.** A configuration of its own, with its own corpus and index: `default` is what `./engine up` starts,
-  and `erb` is the configuration Louvain ran EnterpriseRAG-Bench with. `./engine profile set <name>` switches.
+  and `erb` records the configuration Louvain's own build was scored with on EnterpriseRAG-Bench, and runs it from
+  this repository ([Benchmark method](docs/benchmark-method.md) lists what differs). `./engine profile set <name>` switches.
 - **Three ways in.** MCP tools for your agent at `/mcp`, an HTTP door for ingest (off unless configured), and
   Search and Ask in a browser at `/app/`.
 - **A new plugin in one command.** `./engine plugin new <kind> <name>` writes a reader, source or reranker package
@@ -225,8 +226,9 @@ The engine starts with the two readers, the `folder` and `records` sources, the 
 
 ## What it promises
 
-- **The fence comes first in every read.** Each read resolves the reader's readable collections once and applies them
-  inside every statement it sends, so no row outside them is ranked, counted or returned. A retriever gets a reading
+- **The fence comes first in every read.** Each request resolves the reader's readable collections once and joins them
+  inside every statement it sends, as a SQL relation the host names, so no row outside them is ranked, counted or
+  returned. A retriever gets a reading
   already narrowed to that set, and every row it returns is checked against the set again. The engine's own token
   reads everything loaded; every other reader, made with `./engine reader add`, reads the collections
   `engine.config.ts` grants it and nothing else ([Permissions](docs/permissions.md)).

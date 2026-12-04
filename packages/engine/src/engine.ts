@@ -62,7 +62,7 @@ export function createEngine(parts: EngineParts): Engine {
   const toLog = errorsToLog(logger);
   const telemetry = guarded(() => parts.telemetry ?? toLog);
   // One keyword index for its reads and its writes, so they share its endpoint: its settings and its group commit.
-  const keyword = parts.hooks?.keyword ?? openKeywordIndex();
+  const keyword = parts.hooks?.keyword ?? openKeywordIndex(parts.settings.keyword);
   return Object.freeze({
     ...parts,
     // Its embedder, telemetry and logger ride with the build's hooks, so a read or a write asks its own (`embedderOf`,

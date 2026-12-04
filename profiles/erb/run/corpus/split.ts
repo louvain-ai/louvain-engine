@@ -1,8 +1,10 @@
 import type { Source } from "./source.js";
 
 /**
- * A document as the messages a connector would send: a mail thread one part per message, a channel export one part per
- * speaker's message, anything else one part. A part's key is the dsid alone, or `<dsid>#<n>` when there are several.
+ * A document as the parts it is loaded as. By `message`, the published figure's unit, as a connector would send them: a
+ * mail thread one part per message, a channel export one part per speaker's message, anything else one part. By
+ * `thread`, b1's unit, every document is one part, a mail thread and a channel's thread whole. A part's key
+ * is the dsid alone, or `<dsid>#<n>` when there are several.
  */
 export type MailHeader = {
   from: string;
@@ -16,7 +18,17 @@ export type Part =
   | { kind: "chat"; key: string; speaker: string; body: string; index: number }
   | { kind: "whole"; key: string; body: string; index: number };
 
-export function splitDocument(source: Source, text: string, dsid: string): Part[] {
+export type Units = "thread" | "message";
+/** The first is the default. */
+export const UNITS: readonly Units[] = ["message", "thread"];
+
+/** The parts of one document by `units`. */
+export function partsOf(
+  doc: { source: Source; text: string; dsid: string },
+  units: Units = "message",
+): Part[] {
+  const { source, text, dsid } = doc;
+  if (units === "thread") return [{ kind: "whole", key: dsid, body: text, index: 0 }];
   if (source === "gmail") return splitMail(text, dsid);
   if (source === "slack") return splitChat(text, dsid);
   return [{ kind: "whole", key: dsid, body: text, index: 0 }];

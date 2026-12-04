@@ -140,7 +140,7 @@ def _phrase_query(ix: Store, query: str) -> tantivy.Query | None:
     return tantivy.Query.boolean_query(must)
 
 
-def _words(ix: Store, query: str) -> list[tuple]:
+def _words(ix: Store, query: str, variants: bool | None = None) -> list[tuple]:
     """The search's words in order, at most `MAX_WORDS`, each with its query and its stems; a stop word is no word. A
     key is always asked as its joined form, whatever `LOUVAIN_BM25_ANALYZER` says for the plain `/search`: a key asked
     as its parts would match every sibling that shares one ("SUP-1042" as sup and 1042)."""
@@ -148,18 +148,26 @@ def _words(ix: Store, query: str) -> list[tuple]:
     return [
         (c, q, ix.query.analyze(outside(c)))
         for c in chunks
-        if (q := _text_query(ix, c, ix.knobs.title_boost, 0, True))
+        if (q := _text_query(ix, c, ix.knobs.title_boost, 0, True, variants))
     ]
 
 
 def search_last(
-    ix: Store, org: str, containers: list[str], query: str, limit: int, as_of: str | None, narrow: dict
+    ix: Store,
+    org: str,
+    containers: list[str],
+    query: str,
+    limit: int,
+    as_of: str | None,
+    narrow: dict,
+    variants: bool | None = None,
 ) -> dict:
     """`/search` under `strategy: "last"`: every word, then the words less the last, each tier ranked by its own BM25,
     until `limit` are found. When the first tier finds something every word is held and nothing is checked word by
     word. The answer names the words completed, corrected or dropped, never the terms they matched, and `asked`, how
-    many words the first tier asked for: a hit whose `words` is `asked` holds every word searched (the caller's match)."""
-    words = _words(ix, query)
+    many words the first tier asked for: a hit whose `words` is `asked` holds every word searched (the caller's match).
+    A tier asks no unstemmed field: `exactBoost` is the plain search's alone."""
+    words = _words(ix, query, variants)
     if not containers or not words:
         return {"hits": [], "asked": 0, **{k: [] for k in SAID}}
     limit = max(1, min(limit, MAX_LIMIT))

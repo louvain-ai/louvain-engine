@@ -47,5 +47,10 @@ export type Reading = {
   /** The engine's tools as its settings make them: a surface serves them, and never decides them. */
   tools(): readonly ListedTool[];
   tool(name: string, args: Record<string, unknown>): Promise<{ readonly [field: string]: unknown }>;
-  counts(): Promise<{ documents: number; collections: { name: string; documents: number }[] }>;
+  /** What the reader reads, counted; past `SOURCE_COUNT_CAP` documents every figure is a floor and `bounded` says so. */
+  counts(): Promise<{
+    documents: number;
+    collections: { name: string; documents: number }[];
+    bounded: boolean;
+  }>;
 };

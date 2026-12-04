@@ -164,6 +164,7 @@ def search(
     exact_boost: float | None = None,
     order: str = "relevance",
     titles_need: int | None = None,
+    variants: bool | None = None,
 ) -> tuple[list[dict], int]:
     """The fenced matches, ranked by BM25, or with `order: "newest"` SORTED by when the record was said
     (`occurred_at`, newest first; a record entry's date, as `modified` is a document entry's): a sort, not a ranking, so
@@ -176,7 +177,9 @@ def search(
         # of the engine applies.
         return [], 0
     text_query = (
-        _text_query(ix, query, boost, exact_boost) if titles_need is None else _title_query(ix, query, titles_need)
+        _text_query(ix, query, boost, exact_boost, variants=variants)
+        if titles_need is None
+        else _title_query(ix, query, titles_need)
     )
     if text_query is None:
         return [], 0
@@ -205,11 +208,16 @@ def search(
 
 
 def _text_query(
-    ix: Store, query: str, boost: float, exact_boost: float | None, analyzer: bool | None = None
+    ix: Store,
+    query: str,
+    boost: float,
+    exact_boost: float | None,
+    analyzer: bool | None = None,
+    variants: bool | None = None,
 ) -> tantivy.Query | None:
     """The search's words as one SHOULD query over the text fields, or None when it has none. With `analyzer` (the
     server's `LOUVAIN_BM25_ANALYZER` unless the caller says), a key or figure is asked of the analyzer's fields as its
-    joined form, never of English text as its parts."""
+    joined form, never of English text as its parts. `variants` is the request's, else `LOUVAIN_BM25_VARIANTS`."""
     if analyzer is None:
         analyzer = ix.knobs.analyzer
     tokens = ix.query.analyze(query or "")
@@ -233,7 +241,7 @@ def _text_query(
         # or makes a candidate of one whose header alone names what was asked (the contract by its title).
         header_should = _asked(ix, "header", query, tokens, ix.knobs.header_boost, analyzer)
         text_should = [*text_should, *header_should]
-    if ix.knobs.variants and ix.has["variants"]:
+    if (ix.knobs.variants if variants is None else variants) and ix.has["variants"]:
         text_should = [*text_should, *_variant_should(ix, query)]
     if analyzer and ix.has["terms"]:
         text_should = [*text_should, *_terms_should(ix, query, "terms")]

@@ -18,6 +18,17 @@ export const Settings = z
       })
       .strict()
       .prefault({}),
+    keyword: z
+      .object({
+        /** Every word first, then fewer (the index's tiers); `false` asks one BM25 query of all the words. */
+        tiers: z.boolean().default(true),
+        /** A compound's other spellings searched too ("seat-hours" as "seathours", "SOC 2" as "soc2"). */
+        variants: z.boolean().default(false),
+        /** The weight of the words matched unstemmed beside the stemmed text; 0 is off. One BM25 query only. */
+        exactBoost: z.number().min(0).max(10).default(0),
+      })
+      .strict()
+      .prefault({}),
     rerank: z
       .object({
         /** How many of the first documents go to the reranker: each costs the reranker's time. */

@@ -1,14 +1,34 @@
 {
   "name": "@louvain/engine",
-  "version": "0.2.0",
+  "version": "0.3.0",
+  "description": "Permission-aware hybrid search over documents in Postgres, served to AI agents over MCP.",
   "license": "Apache-2.0",
-  "private": true,
+  "author": "Louvain AI Ltd",
+  "homepage": "https://github.com/louvain-ai/louvain-engine/tree/main/packages/engine#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/louvain-ai/louvain-engine.git",
+    "directory": "packages/engine"
+  },
+  "bugs": {
+    "url": "https://github.com/louvain-ai/louvain-engine/issues"
+  },
   "type": "module",
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     }
+  },
+  "files": [
+    "dist",
+    "NOTICE"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "publishConfig": {
+    "access": "public"
   },
   "scripts": {
     "build": "node ../../scripts/clean-dist.mjs && tsc -p tsconfig.json && node scripts/copy-runtime-assets.mjs && node scripts/source-hash.mjs --write",
@@ -20,7 +40,6 @@
     "test:db:record": "GOLDEN=write node ../../scripts/run-tests.mjs -- test/db/*.test.ts && biome format --write test/db"
   },
   "dependencies": {
-    "@louvain/doctext": "workspace:*",
     "@louvain/embeddings": "workspace:*",
     "@louvain/engine-core": "workspace:*",
     "@louvain/netguard": "workspace:*",
@@ -30,6 +49,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@louvain/doctext": "workspace:*",
     "@louvain/reader-documents": "workspace:*",
     "@louvain/reader-text": "workspace:*"
   }

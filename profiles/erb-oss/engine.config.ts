@@ -16,7 +16,8 @@ export default defineEngine({
     blend: 1,
   }),
   settings: {
-    retrieval: { searchQuestion: true, bestPassage: true },
+    retrieval: { searchQuestion: true },
+    keyword: { tiers: false, variants: true, exactBoost: 2 },
     rerank: { window: 150, feed: "document", documentChars: 8_000, blend: 1 },
   },
 });

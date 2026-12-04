@@ -32,7 +32,11 @@ const tools = {
           title: "lease-renewal",
           text: "The lease renews in September. The landlord offered four per cent.",
         },
-  counts: async () => ({ documents: 1, collections: [{ name: "handbook", documents: 1 }] }),
+  counts: async () => ({
+    documents: 1,
+    collections: [{ name: "handbook", documents: 1 }],
+    bounded: false,
+  }),
 };
 
 /** The server with the app its one surface; `answerer` is what `engine.config.ts` names, started, or null for none. */

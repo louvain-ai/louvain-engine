@@ -1,4 +1,4 @@
-import { type IngestItem, type ItemProblem, itemOf } from "@louvain/engine-core";
+import { type IngestItem, type ItemProblem, isWellFormedText, itemOf } from "@louvain/engine-core";
 
 /**
  * What the engine accepts of an item, whichever source sent it: the item's shape (`engine-core`), then the engine's
@@ -6,8 +6,6 @@ import { type IngestItem, type ItemProblem, itemOf } from "@louvain/engine-core"
  * written, a revision is the tail of an idempotency key, and an app is a slug the engine does not claim.
  */
 
-/** A lone half of a surrogate pair, or a NUL: text no database stores as sent. */
-const UNSTORABLE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]|\0/;
 /** An app's name, in the pattern a record's presentation takes (`@louvain/engine-core`). */
 const APP = /^[a-z0-9][a-z0-9-]{0,59}$/;
 /** Names an item may not claim: the engine's own, which a reader would take it to come from. */
@@ -27,7 +25,7 @@ const RESERVED_APPS: ReadonlySet<string> = new Set([
 /** The first rule the item breaks, as `[field, sentence]`, or null. */
 function brokenRule(item: IngestItem): [string, string] | null {
   for (const [field, value] of Object.entries(item))
-    if (typeof value === "string" && UNSTORABLE.test(value))
+    if (typeof value === "string" && !isWellFormedText(value))
       return [field, "holds a broken character or a NUL, which cannot be stored"];
   if (item.key !== item.key.trim()) return ["key", "a key may not start or end with whitespace"];
   if ("revision" in item && item.revision?.includes("#"))

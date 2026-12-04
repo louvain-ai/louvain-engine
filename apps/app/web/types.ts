@@ -30,6 +30,8 @@ export type Doc = { id: string; title: string; date: string | null; text: string
 export type Status = {
   documents: number;
   collections: { name: string; documents: number }[];
+  /** The count stopped at its cap: every figure is "at least". */
+  bounded: boolean;
   /** Ready, or not: `needs` names the setting it lacks; without `needs`, the configuration names no answerer. */
   ask: { ready: true; answering: string } | { ready: false; needs?: string };
 };

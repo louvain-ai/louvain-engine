@@ -34,7 +34,7 @@ export function retrieverPool(
 ): SearchPool {
   if (retrievers.length === 0)
     throw new Error(
-      "No retriever is configured, so nothing can be searched: list at least one in engine.config.ts.",
+      "No retriever is configured, so nothing can be searched: pass at least one to createEngine.",
     );
   const pool: SearchPool = async (context, viewer, { query, question, depth, opts }) => {
     const reading = await fencedReading(context, viewer, opts);

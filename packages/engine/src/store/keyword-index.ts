@@ -1,26 +1,19 @@
 /**
- * The BM25 sidecar's client (`services/keyword-index/bm25.py`), used by the passage keyword
- * leg (`read/keyword/`) and the reindex loader.
+ * The BM25 sidecar's client (`services/keyword-index/bm25.py`), used by the passage keyword leg (`read/keyword/`) and the reindex
+ * loader.
  *
- * Each endpoint (`bm25Endpoint`, one per engine's keyword index) reads its
- * settings on its first CALL, never at import, and keeps them and its group
- * commit itself: a module that read `process.env` at its own import time could
- * run before the host set its settings. The `bm25*` functions are the door's,
- * one endpoint for the call sites with no engine in reach (`bm25`);
- * `resetBm25Settings` forgets it, for tests that set the environment and read
- * it back.
+ * Each endpoint (`bm25Endpoint`, one per engine's keyword index) reads its settings on its first CALL, never at import,
+ * and keeps them and its group commit itself: a module that read `process.env` at its own import time could run before
+ * the host set its settings. The `bm25*` functions are the door's, one endpoint for the call sites with no engine in
+ * reach (`bm25`); `resetBm25Settings` forgets it, for tests that set the environment and read it back.
  *
- * Unlike the embedding client this one does not fall back to an in-process
- * implementation when unconfigured — there is no in-process BM25 index to
- * fall back to, and there does not need to be one: `bm25Configured()` gates
- * whether the keyword leg asks the sidecar at all, so a deployment without it
- * runs the Postgres lexical legs exactly as before.
+ * Unlike the embedding client this one does not fall back to an in-process implementation when unconfigured — there is
+ * no in-process BM25 index to fall back to, and there does not need to be one: `bm25Configured()` gates whether the
+ * keyword leg asks the sidecar at all, so a deployment without it runs the Postgres lexical legs exactly as before.
  *
- * Every call carries the shared sidecar bearer (`config/sidecar-auth.ts`): this is
- * the sidecar where an unauthenticated caller does the most harm, because
- * `/search` answers for whatever org and containers it is told and `/delete`
- * removes entries. A refusal is a non-2xx like any other — `bm25 search 401`
- * degrades the leg, never the question.
+ * Every call carries the shared sidecar bearer (`config/sidecar-auth.ts`): this is the sidecar where an unauthenticated
+ * caller does the most harm, because `/search` answers for whatever org and containers it is told and `/delete` removes
+ * entries. A refusal is a non-2xx like any other — `bm25 search 401` degrades the leg, never the question.
  */
 
 import { config } from "../config/engine.js";
@@ -59,6 +52,9 @@ type Bm25SearchArgs = {
   figures?: true;
   /** The words asked of the title alone, a title holding at least `need` of them (`bm25_query.py` `_title_query`). */
   titles?: { need: number };
+  /** The index's own settings when absent: compounds' spellings, and the weight of unstemmed words. */
+  variants?: boolean;
+  exactBoost?: number;
 };
 
 /**
@@ -81,6 +77,8 @@ async function search(s: Bm25Settings, args: Bm25SearchArgs): Promise<Bm25Hit[]>
     ...(args.ids ? { ids: args.ids } : {}),
     ...(args.figures ? { figures: true } : {}),
     ...(args.titles ? { titles: args.titles } : {}),
+    ...(args.variants !== undefined ? { variants: args.variants } : {}),
+    ...(args.exactBoost !== undefined ? { exactBoost: args.exactBoost } : {}),
   });
   if (!Array.isArray(data.hits)) throw new Error("bm25 search: malformed response");
   return data.hits as Bm25Hit[];

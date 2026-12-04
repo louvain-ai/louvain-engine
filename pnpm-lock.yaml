@@ -21,6 +21,9 @@ overrides:
   katex@<0.18.2: '>=0.18.2 <0.19'
   tmp@<0.2.6: ^0.2.6
   set-cookie-parser@>=3.0.0 <3.2.0: ^3.2.0
+  cross-spawn@>=7.0.0 <7.1.0: ^7.1.0
+  ws@>=8.0.0 <8.23.0: ^8.23.0
+  terser@>=5.0.0 <5.51.3: ^5.51.3
 
 importers:
 
@@ -165,9 +168,6 @@ importers:
 
   packages/engine:
     dependencies:
-      '@louvain/doctext':
-        specifier: workspace:*
-        version: link:../doctext
       '@louvain/embeddings':
         specifier: workspace:*
         version: link:../embeddings
@@ -190,6 +190,9 @@ importers:
         specifier: ^4.6.7
         version: 4.6.7
     devDependencies:
+      '@louvain/doctext':
+        specifier: workspace:*
+        version: link:../doctext
       '@louvain/reader-documents':
         specifier: workspace:*
         version: link:../plugins/reader-documents
@@ -205,9 +208,6 @@ importers:
 
   packages/netguard:
     dependencies:
-      '@louvain/doctext':
-        specifier: workspace:*
-        version: link:../doctext
       ipaddr.js:
         specifier: 2.5.0
         version: 2.5.0

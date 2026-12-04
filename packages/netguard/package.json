@@ -1,8 +1,18 @@
 {
   "name": "@louvain/netguard",
-  "version": "0.2.0",
+  "version": "0.3.0",
+  "description": "A fetch made on someone else's say-so: public addresses only, connected to the address that was checked.",
   "license": "Apache-2.0",
-  "private": true,
+  "author": "Louvain AI Ltd",
+  "homepage": "https://github.com/louvain-ai/louvain-engine/tree/main/packages/netguard#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/louvain-ai/louvain-engine.git",
+    "directory": "packages/netguard"
+  },
+  "bugs": {
+    "url": "https://github.com/louvain-ai/louvain-engine/issues"
+  },
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -10,11 +20,17 @@
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
-    },
-    "./*": {
-      "types": "./dist/*.d.ts",
-      "default": "./dist/*.js"
     }
+  },
+  "files": [
+    "dist",
+    "NOTICE"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "publishConfig": {
+    "access": "public"
   },
   "scripts": {
     "build": "node ../../scripts/clean-dist.mjs && tsc -p tsconfig.json",
@@ -27,7 +43,6 @@
     "typescript": "^5.9.3"
   },
   "dependencies": {
-    "ipaddr.js": "2.5.0",
-    "@louvain/doctext": "workspace:*"
+    "ipaddr.js": "2.5.0"
   }
 }

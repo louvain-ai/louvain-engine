@@ -1,9 +1,14 @@
 /**
  * pg_rebac as the engine's readable set: the containers `rebac.readable_set` holds for a reader in the `tenant` its
- * org maps to. Three answers stay three: a set (an empty one reads nothing), a reader never asked or a set past its
- * freshness bound (looked up once through rebacd, then read again), and unavailable, which throws, never an empty set.
+ * org maps to, answered as that relation, which every fenced statement joins. Three answers stay three: a
+ * set (an empty one reads nothing), a reader never asked or a set past its freshness bound (looked up once through
+ * rebacd, then read again), and unavailable, which throws, never an empty set.
+ *
+ * pg_rebac reads `rebac.tenant` from the session, and the engine never sets it: a pool whose sessions hold this org's
+ * value (`?rebac.tenant=…` in its URL) is answered with the relation, gated on that setting in every statement; any
+ * other pool is answered with the list, read in a transaction that sets it.
  */
-import type { ReadableSetResolver } from "@louvain/engine-core";
+import type { ReadableSet, ReadableSetResolver } from "@louvain/engine-core";
 import type { Sql } from "postgres";
 import { type Lookup, lookupAt } from "./lookup.js";
 import { PermissionsUnavailable, ReaderNotProjected } from "./refusals.js";
@@ -36,6 +41,9 @@ const NOT_FRESH: Ask = { ask: "not fresh" };
  */
 const RENEWED_BY_LOOKUP = ["rebac_not_fresh:", "rebac_watch_gap:", "rebac_watch:"];
 
+/** The one relation this resolver answers with. */
+const READABLE_SET = "rebac.readable_set";
+
 export function pgRebac(sql: Sql, options: PgRebacOptions): ReadableSetResolver {
   const ask = options.lookup
     ? lookupAt(options.lookup, options.lookupTimeoutMs ?? 5_000, options.lookupToken)
@@ -43,6 +51,7 @@ export function pgRebac(sql: Sql, options: PgRebacOptions): ReadableSetResolver 
   return {
     readableSet: (principal, orgId) =>
       readOrAsk(sql, ask, { tenant: options.tenantOf(orgId), principal }),
+    relations: [READABLE_SET],
     admitted: () => [],
   };
 }
@@ -50,18 +59,33 @@ export function pgRebac(sql: Sql, options: PgRebacOptions): ReadableSetResolver 
 /** Who is read, and in which `tenant`. */
 type Asked = { tenant: string; principal: string };
 
-async function readOrAsk(
-  sql: Sql,
-  ask: Lookup | null,
-  { tenant, principal }: Asked,
-): Promise<string[]> {
-  const first = await readSet(sql, tenant, principal);
-  if (Array.isArray(first)) return first;
+async function readOrAsk(sql: Sql, ask: Lookup | null, asked: Asked): Promise<ReadableSet> {
+  const first = await answer(sql, asked);
+  if (!isAsk(first)) return first;
   if (ask === null) refused(first, "and no rebacd is named to ask");
-  await ask(tenant, principal);
-  const again = await readSet(sql, tenant, principal);
-  if (Array.isArray(again)) return again;
+  await ask(asked.tenant, asked.principal);
+  const again = await answer(sql, asked);
+  if (!isAsk(again)) return again;
   return refused(again, "even after rebacd looked the reader up");
+}
+
+const isAsk = (got: unknown): got is Ask => got === NEVER_ASKED || got === NOT_FRESH;
+
+/**
+ * The reader's set as the relation, when this pool's sessions hold its `rebac.tenant`: one statement, pg_rebac's check
+ * run by `breadth`, so an empty set is told by that check and never by a scan. Else the list (`readSet`).
+ */
+async function answer(sql: Sql, { tenant, principal }: Asked): Promise<ReadableSet | Ask> {
+  const breadth = await refusing(
+    () => sql<{ n: number | null }[]>`
+      select case when current_setting('rebac.tenant', true) = ${tenant}
+        then rebac.breadth(${principal}) end as n`,
+  );
+  if (isAsk(breadth)) return breadth;
+  const n = breadth[0]?.n ?? null;
+  if (n === null) return readSet(sql, tenant, principal);
+  if (n === 0) return [];
+  return { fn: READABLE_SET, args: [principal], settings: { "rebac.tenant": tenant } };
 }
 
 /** A read that still needs rebacd, refused by its reason: never asked is not projected, too old is unavailable. */
@@ -75,16 +99,23 @@ function refused(why: Ask, after: string): never {
  * The reader's set in one transaction, `rebac.tenant` set for it alone. `breadth` goes first because it always runs
  * pg_rebac's check, so a reader who reads nothing is told by that check, never by an empty scan.
  */
-async function readSet(sql: Sql, tenant: string, principal: string): Promise<string[] | Ask> {
-  try {
-    return await sql.begin(async (tx) => {
+function readSet(sql: Sql, tenant: string, principal: string): Promise<string[] | Ask> {
+  return refusing(() =>
+    sql.begin(async (tx) => {
       await tx`select set_config('rebac.tenant', ${tenant}, true)`;
       const [row] = await tx<{ n: number }[]>`select rebac.breadth(${principal}) as n`;
       if (!row?.n) return [];
       const rows = await tx<{ c: string }[]>`
         select c from rebac.readable_set(${principal}) as c order by c`;
       return rows.map((r) => r.c);
-    });
+    }),
+  );
+}
+
+/** `read`'s answer, or what pg_rebac's refusal asks for: a lookup, or a throw when only time can answer. */
+async function refusing<T>(read: () => Promise<T>): Promise<T | Ask> {
+  try {
+    return await read();
   } catch (err) {
     const { code, hint } = (err ?? {}) as { code?: unknown; hint?: unknown };
     if (code === "RB404") return NEVER_ASKED;

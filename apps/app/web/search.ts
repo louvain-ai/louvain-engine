@@ -68,7 +68,9 @@ function idle(): void {
     loaded?.documents === 0
       ? empty()
       : field({
-          eyebrow: loaded ? `${loaded.documents} documents` : "Search",
+          eyebrow: loaded
+            ? `${loaded.bounded ? "At least " : ""}${loaded.documents} documents`
+            : "Search",
           title: "Find it in your documents.",
           lines: ["Search by meaning and by words together. Press / from anywhere to begin."],
         }),

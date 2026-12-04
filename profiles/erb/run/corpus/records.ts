@@ -1,11 +1,12 @@
 import { createWriteStream, readFileSync } from "node:fs";
 import { documentItems } from "./items.js";
 import { kindOf, walk } from "./source.js";
+import type { Units } from "./split.js";
 
 /**
  * The corpus as one records file, a line an item, with what was written counted. Documents whose dsid is in `heldOut`
  * are left out, as the scored index left them out of search. What the engine's item has no field for is counted too:
- * a mail's header and thread, a channel as a location, a tracker record presented as a document.
+ * a mail's header (per message, by `message` units), a channel as a location, a tracker record presented as a document.
  */
 export type CorpusCount = {
   documents: number;
@@ -18,8 +19,9 @@ export type CorpusCount = {
 export async function writeRecords(
   corpusRoot: string,
   out: string,
-  heldOut: ReadonlySet<string>,
+  o: { heldOut: ReadonlySet<string>; units: Units },
 ): Promise<CorpusCount> {
+  const { heldOut, units } = o;
   const count: CorpusCount = {
     documents: 0,
     items: 0,
@@ -33,10 +35,10 @@ export async function writeRecords(
       count.heldOut += 1;
       continue;
     }
-    const items = documentItems(doc, readFileSync(doc.path, "utf8"));
+    const items = documentItems(doc, readFileSync(doc.path, "utf8"), units);
     count.documents += 1;
     count.bySource[doc.source] = (count.bySource[doc.source] ?? 0) + 1;
-    if (doc.source === "gmail") count.notCarried.mailHeaders += items.length;
+    if (doc.source === "gmail" && units === "message") count.notCarried.mailHeaders += items.length;
     if (doc.source === "slack") count.notCarried.chatLocations += items.length;
     if (kindOf(doc.source) === "record") count.notCarried.recordsAsDocuments += 1;
     for (const item of items) {

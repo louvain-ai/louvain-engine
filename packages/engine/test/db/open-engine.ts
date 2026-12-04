@@ -33,7 +33,7 @@ async function build(): Promise<Engine> {
   const { embedderFor } = await import("../../src/host/embedder.js");
   const { settingsOf } = await import("../../src/config/settings.js");
   const { openReadableSet } = await import("../../src/host/standalone.js");
-  const host: Host = { readableSet: openReadableSet(store.sql) };
+  const host: Host = { readableSet: openReadableSet };
   const engine = createEngine({
     store,
     embedder: embedderFor(host),

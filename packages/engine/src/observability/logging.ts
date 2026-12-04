@@ -1,6 +1,7 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { config } from "../config/engine.js";
 import { environment } from "../config/environment.js";
+import { readOnFirstUse } from "../config/first-use.js";
 import { logDebugOn, logJsonOn } from "../config/log-switches.js";
 import { scrubMessage } from "./scrub.js";
 
@@ -107,8 +108,6 @@ function pretty(level: Level, raw: string, rawFields: LogFields | undefined): vo
   out(`${level.toUpperCase()}${id} ${message}${extra}`);
 }
 
-const structured = config.environment === "production" || logJsonOn();
-
 /** Lines, and a warning said once, with its fix: a fixed sentence the caller writes, never data. */
 export type Logger = {
   debug(message: string, fields?: LogFields): void;
@@ -124,8 +123,15 @@ export type Logger = {
 
 /** A logger over its process group (read when its first line is written) and the lines it has said once. */
 function loggerOf(group: () => string | null, spoken: Set<string>): Logger {
+  // JSON lines in production or when asked: read at the first line written, never while the engine loads.
+  const shape = readOnFirstUse(
+    () => ({ structured: config.environment === "production" || logJsonOn() }),
+    { structured: true },
+  );
   const write = (level: Level, message: string, fields?: LogFields) =>
-    structured ? emit(level, message, { fields, group: group() }) : pretty(level, message, fields);
+    shape.structured
+      ? emit(level, message, { fields, group: group() })
+      : pretty(level, message, fields);
   const logger: Logger = {
     debug: (message, fields) => {
       if (logDebugOn()) write("debug", message, fields);

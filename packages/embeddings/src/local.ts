@@ -34,12 +34,37 @@ const MAX_TOKENS = 512;
 /** Texts per forward pass of the in-process path, grouped by length. */
 const MICRO_BATCH = 16;
 
-/** What the in-process model is made from: the model's conventions, its threads and where its files are cached. */
+/**
+ * What the in-process model is made from: the model's conventions, its threads, where its files are cached, and how many
+ * forward passes may run at once (`concurrency`, unset: no limit).
+ */
 export type LocalSettings = {
   model: EmbeddingSettings;
   threads: number | undefined;
   cacheDir: string | undefined;
+  concurrency?: number | undefined;
 };
+
+/**
+ * At most `max` of the functions given run at once, the rest waiting in the order they came; unset or below 1, no limit.
+ * A process that indexes in process (`LOUVAIN_EMBEDDINGS_BULK_IN_PROCESS`, a queue worker) holds one model and
+ * bounds what it runs on it, so a burst of indexing jobs cannot stack forward passes past the machine's memory and CPU.
+ */
+export function limiter(max: number | undefined): <T>(run: () => Promise<T>) => Promise<T> {
+  if (max === undefined || max < 1) return (run) => run();
+  let active = 0;
+  const waiting: (() => void)[] = [];
+  return async <T>(run: () => Promise<T>): Promise<T> => {
+    if (active >= max) await new Promise<void>((resolve) => waiting.push(resolve));
+    active += 1;
+    try {
+      return await run();
+    } finally {
+      active -= 1;
+      waiting.shift()?.();
+    }
+  };
+}
 
 /**
  * The model's pipeline, the library imported here on the first local embed: it loads native code and probes the machine
@@ -84,6 +109,17 @@ function boundTokenizer<T>(loaded: T): T {
   return loaded;
 }
 
+/** `run`, at most `max` forward passes of it at once (`limiter`). */
+function gated(run: Extractor, max: number | undefined): Extractor {
+  const limit = limiter(max);
+  return (texts, opts) => limit(() => run(texts, opts));
+}
+
+/** The pipeline, its tokenizer bounded, run at most `concurrency` passes at once. */
+async function loaded(s: LocalSettings): Promise<Extractor> {
+  return gated(boundTokenizer(await pipelineFor(s)) as unknown as Extractor, s.concurrency);
+}
+
 /** The in-process model, loaded on its first embed and held for the embedder's life. */
 export function createLocal(
   settings: () => LocalSettings,
@@ -91,7 +127,7 @@ export function createLocal(
   let extractor: Promise<Extractor> | undefined;
 
   function load(): Promise<Extractor> {
-    extractor ??= pipelineFor(settings()).then(boundTokenizer) as unknown as Promise<Extractor>;
+    extractor ??= loaded(settings());
     return extractor;
   }
 

@@ -1,5 +1,6 @@
 import type { Reranker, Viewer } from "@louvain/engine-core";
 import type { ReadContext } from "../read/fence.js";
+import { withFenceMemo } from "../read/fence-memo.js";
 import { documentRanks } from "../read/passages/leg-ranks.js";
 import { records } from "../read/records/index.js";
 import { withConversations } from "./conversation.js";
@@ -37,9 +38,14 @@ export type SearchRequest = {
  *   conversation  the messages beside a chat hit
  *
  * No stage builds a WHERE clause: every read is a fenced primitive in `read/`. What an agent writes is a query, not a
- * question, so there is no plan: no entities, no recency cue, no model call.
+ * question, so there is no plan: no entities, no recency cue, no model call. The reader is resolved once for the whole
+ * search (`withFenceMemo`), however many reads it fences.
  */
-export async function search(request: SearchRequest, using: SearchWith): Promise<DocumentSearch> {
+export function search(request: SearchRequest, using: SearchWith): Promise<DocumentSearch> {
+  return withFenceMemo(() => searched(request, using));
+}
+
+async function searched(request: SearchRequest, using: SearchWith): Promise<DocumentSearch> {
   const { options } = request;
   const limit = Math.max(1, Math.min(searchHeadDepth(), Math.floor(options.limit)));
   const question = questionFor(request, using);

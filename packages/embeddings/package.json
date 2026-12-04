@@ -1,8 +1,18 @@
 {
   "name": "@louvain/embeddings",
-  "version": "0.2.0",
+  "version": "0.3.0",
+  "description": "Embedders for the engine: a sidecar over HTTP or a local model, one vector space per lane.",
   "license": "Apache-2.0",
-  "private": true,
+  "author": "Louvain AI Ltd",
+  "homepage": "https://github.com/louvain-ai/louvain-engine/tree/main/packages/embeddings#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/louvain-ai/louvain-engine.git",
+    "directory": "packages/embeddings"
+  },
+  "bugs": {
+    "url": "https://github.com/louvain-ai/louvain-engine/issues"
+  },
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -11,6 +21,16 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     }
+  },
+  "files": [
+    "dist",
+    "NOTICE"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "publishConfig": {
+    "access": "public"
   },
   "scripts": {
     "build": "node ../../scripts/clean-dist.mjs && tsc -p tsconfig.json",

@@ -4,7 +4,8 @@ import type { ServedTool } from "./mcp.js";
 /**
  * The tools as the scored model saw them: the scored build's two, their descriptions and input schemas verbatim. The
  * engine's server refuses an argument it does not declare, and the scored schema declares some it does not (`app`,
- * `space`, `client`, `knownAt`, `original`, `download`), so those are removed before a call and named.
+ * `space`, `client`, `knownAt`, `original`, `download`, and in b1's build `connection`, `container`, `folder`, `place`
+ * and `unit`), so those are removed before a call and named.
  */
 export type OfferedTool = {
   name: string;

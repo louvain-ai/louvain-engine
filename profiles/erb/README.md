@@ -8,9 +8,10 @@ and index; the table at the end lists every known difference from this build.
 
 | Run | Corrected | Raw | Guidance |
 |---|---|---|---|
-| v4b, this profile's default | 91.30 | 91.19 | `text/guidance/prec-v4b.txt` |
-| N3′ | 91.32 | 90.47 | `text/guidance/prec-v3.txt` |
+| N3′, this profile's default | 91.32 | 90.47 | `text/guidance/prec-v3.txt` |
 | N3 | 89.83 | 90.54 | `text/guidance/prec-v3.txt` |
+| v4b | 91.30 | 91.19 | `text/guidance/prec-v4b.txt` |
+| b1 | | | `text/guidance/prec-b1.txt`, with `--units thread` |
 
 - **The questions:** 100 of the benchmark's 500, every fifth in file order (`data/sample-ids.txt`, `--sample
   every-fifth`). The guidance, the reading floor and the loop's settings were developed on these same 100.
@@ -25,7 +26,8 @@ and index; the table at the end lists every known difference from this build.
   and 180 s a question; within 45 s of the limit the next turn answers with tools withheld. An answer offered before
   3 distinct searches and 3 documents read is set aside, at most twice. `run/agent/` holds the loop, rule by rule.
 - **The tools:** search and read, offered under their scored names with their scored descriptions and input schemas,
-  verbatim (`text/tools.json`), as a record of what the model read. They mention tools and fields this server does not
+  verbatim, as a record of what the model read: b1's build in `text/tools-b1.json`, v4b's and N3's in
+  `text/tools.json`, each chosen with its guidance (`--guidance`). They mention tools and fields this server does not
   have. Every search is made as of 2031-01-01, carries the question verbatim, and leaves out what earlier searches
   listed.
 - **The embedder:** [`Louvain/embed-4b-erb`](https://huggingface.co/Louvain/embed-4b-erb) at revision
@@ -34,7 +36,9 @@ and index; the table at the end lists every known difference from this build.
   benchmark's questions or answers. Its weights and model card are public on Hugging Face.
 - **The reranker:** Cohere's Rerank API, `rerank-v4.0-pro`, over the first 150 documents, each sent whole up to 16,000
   characters, its order used as it is. **Every search sends up to 150 documents' text to Cohere.**
-- **The index:** the corpus loaded as records with no model reading it, less the 976 documents the scored build's
+- **The index:** the corpus loaded as records with no model reading it, one record a mail message and a chat
+  message, as the published figure's index held them (`--units thread` on `prepare` loads a mail thread and a chat
+  thread each as one record, as b1's index held them), less the 976 documents the scored build's
   screening held out of search as instruction-like (`data/held-out.txt`, by dsid; none is an answer document for any of
   the 100 questions). `--keep-held-out` loads them.
 
@@ -151,11 +155,12 @@ op run --env-file=../erb-oss.env -- npx tsx run.ts judge
 
 | What | Scored | This build |
 |---|---|---|
-| The search | our build at `fb9af3c97` | this build's search: its fusion, and keyword tiers on |
-| The keyword service | `services/keyword-index/bm25.py` at `e3816ceeac` (the `exact` field, `EXACT_BOOST=2`, `VARIANTS=on`, the English stemmer) | this build's analyzer; the Compose file sets neither boost nor variants |
+| The search | our build at `fb9af3c97` (v4b) and `7159b5e947` (b1) | this build's search: its fusion |
+| The keyword service | `services/keyword-index/bm25.py` at `e3816ceeac` (the `exact` field, `EXACT_BOOST=2`, `VARIANTS=on`, the English stemmer), one BM25 query | the same settings, from `engine.config.ts` (`keyword`) |
+| The keyword leg's other passes | our build's Postgres passes where the keyword index could not carry a read or answered a short page, titles matched in Postgres, a hit's passage chosen by Postgres's ranking | none: the keyword index alone, a hit's passage where its words fell |
 | Search results | our build's fields (`louvainUrl`, `app`, `url`) | this server's fields (`container`, `kind`); the relevance split turned off |
 | Arguments | the scored schema's `app`, `space`, `client`, `knownAt` | not taken: `run.ts` removes and counts them. In v4b `app` was a no-op (every listed document had the same app) and `client` came once |
 | Index vectors | the passage's text only | the passage's text searched; its context's vector also written, and not read |
 | The embedder | the 4B, float16 index, float32 queries | the 4B served by the sidecar on torch, float32 on both sides |
-| A mail's header and thread | kept, so a read listed the thread | the same text; no header or thread kept |
+| A mail's header and thread | kept, so a read listed the thread | the same text; no header or thread kept (`--units thread`: a thread one record) |
 | The agent | our build's harness | `run/agent/`, the same loop reduced to the scored flags, until the engine has its own |

@@ -2,12 +2,13 @@
  * The engine's own settings: the database and its pool, how held records are read, and the process's name in logs,
  * each read through its declaration (`settings.ts`); beside them, two fixed ways of writing that tests flip on `config`.
  *
- * `config` is read once, at import, and is the one object every reader shares: an application built on the engine
- * defines its own settings onto this object rather than copying it, so a value assigned through either is the value
- * both see.
+ * `config` is read once, on its first use (`first-use.ts`), never at import, and is the one object every reader shares:
+ * an application built on the engine defines its own settings onto this object rather than copying it, so a value
+ * assigned through either is the value both see.
  */
 import type { openStore } from "../store/pool.js";
 import { environment } from "./environment.js";
+import { type Keys, readOnFirstUse } from "./first-use.js";
 
 /**
  * Two ways of writing that are the engine's, not a deployment's: each is on, and a test turns one off on `config` to
@@ -61,27 +62,56 @@ const processSettings = () => ({
   quarantineRecall: environment("LOUVAIN_QUARANTINE_RECALL"),
 });
 
-/** The engine's settings, read from the environment when called (`config` below is read once, at import). */
+/** The engine's settings, read from the environment when called (`config` below is read once, on first use). */
 export const engineConfig = () => ({
   ...databaseSettings(),
   ...processSettings(),
 });
 
-/** The engine's settings, read once at import: the object an application extends with its own. */
-export const config = engineConfig();
+type EngineConfig = ReturnType<typeof engineConfig>;
+const CONFIG_KEYS: Keys<EngineConfig> = {
+  databaseUrl: true,
+  dbPrepare: true,
+  dbPlanCacheMode: true,
+  dbPlanCacheScope: true,
+  dbJit: true,
+  dbPoolMax: true,
+  environment: true,
+  release: true,
+  workerId: true,
+  bm25GroupCommit: true,
+  passageWriteOnce: true,
+  quarantineRecall: true,
+};
+
+/** The engine's settings, read once on first use: the object an application extends with its own. */
+export const config: EngineConfig = readOnFirstUse(engineConfig, CONFIG_KEYS);
 
 /** The database an engine's own entry opens its store on (`DATABASE_URL`, read by the one environment reader). */
 export const databaseUrl = (): string => environment("DATABASE_URL");
 
+type StoreSettings = Parameters<typeof openStore>[1];
+const STORE_KEYS: Keys<StoreSettings> = {
+  prepare: true,
+  planCacheMode: true,
+  planCacheScope: true,
+  jit: true,
+  poolMax: true,
+  readTimeoutMs: true,
+};
+
 /**
  * The store an engine's own entry opens on `databaseUrl()` (`store/pool.ts` `openStore`): the database settings above and
- * every read's statement timeout, read once, at import.
+ * every read's statement timeout, read once, on first use.
  */
-export const storeSettings: Parameters<typeof openStore>[1] = {
-  prepare: config.dbPrepare,
-  planCacheMode: config.dbPlanCacheMode,
-  planCacheScope: config.dbPlanCacheScope,
-  jit: config.dbJit,
-  poolMax: config.dbPoolMax,
-  readTimeoutMs: environment("LOUVAIN_READ_STATEMENT_TIMEOUT_MS"),
-};
+export const storeSettings: StoreSettings = readOnFirstUse(
+  () => ({
+    prepare: config.dbPrepare,
+    planCacheMode: config.dbPlanCacheMode,
+    planCacheScope: config.dbPlanCacheScope,
+    jit: config.dbJit,
+    poolMax: config.dbPoolMax,
+    readTimeoutMs: environment("LOUVAIN_READ_STATEMENT_TIMEOUT_MS"),
+  }),
+  STORE_KEYS,
+);

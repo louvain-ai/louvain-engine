@@ -70,7 +70,7 @@ function unsupportedIn(input: SearchInput): string | null {
   };
   const set = Object.entries(named).find(([, value]) => value);
   if (set) return set[0];
-  if (input.starredBy || input.news) return "a mark";
+  if (input.starredBy || input.news || input.genres?.length) return "a mark";
   return input.sort === "oldest" ? "oldest first" : null;
 }
 

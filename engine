@@ -460,7 +460,7 @@ service_rows() {
     "postgres|Postgres:|$PG_PORT|LOUVAIN_PG_HOST_PORT" \
     "embeddings|Embeddings:|$EMBED_PORT|LOUVAIN_EMBEDDINGS_HOST_PORT" \
     "bm25|Keyword index:|$BM25_PORT|LOUVAIN_BM25_HOST_PORT" \
-    "$RERANK_SERVICE|Reranker:|$RERANK_PORT|LOUVAIN_RERANK_HOST_PORT"
+    "$RERANK_SERVICE|Local reranker:|$RERANK_PORT|LOUVAIN_RERANK_HOST_PORT"
 }
 
 # The ports this machine uses (in .env or the shell) and the URLs built from them, so moving a port is one line.

@@ -1,10 +1,46 @@
 -- unattributed, found by its text
--- parameters: 3
--- read by: loading the corpus
--- plan on Postgres 17: Nested Loop (Seq Scan on source_revision, Seq Scan on source_document)
+-- parameters: 14
+-- under: set local statement_timeout = 15000; set local jit = off; set local plan_cache_mode = force_custom_plan
+-- read by: between two dates
+-- plan on Postgres 17: Nested Loop (Hash Join (Seq Scan on event_log, Hash > Index Scan on passage using passage_container_order_idx > Hash Join (Seq Scan on event_log, Hash > Hash Join (Index Scan on event_log using event_log_record_key_idx > Seq Scan on readable_container, Hash > Seq Scan on passage), Index Scan on event_log using event_log_record_key_idx > Seq Scan on readable_container)), Seq Scan on readable_container, Limit > Seq Scan on source_revision)
 
 
-    select d.id, d.current_modified_at as modified, coalesce(r.presentation->>'service',
-  coalesce($1::jsonb ->> d.connector, d.connector)) as app
-    from source_revision r join source_document d on d.id = r.source_id and d.current_event_id = r.event_id
-    where r.event_id = $2 and d.org_id = $3
+          select p.event_id, p.container, p.occurred_at::text as at, e.connector, e.workspace, e.record_key,
+                 e.body->'presentation' as presentation,
+                 (select s.kind from source_revision s where s.event_id = p.event_id limit 1) as kind
+            from passage p join event_log e on e.id = p.event_id and e.org_id = p.org_id
+           where p.org_id = $1 and p.container in (select r from "readable_set"($2, $3) r )
+    and p.occurred_at <= $4
+    and (not p.record_has_newer or not exists (
+      select 1 from event_log e
+       where e.id = p.event_id and e.org_id = $5 and e.record_key is not null
+         and (e.has_newer and exists (
+      select 1 from event_log r2
+       where r2.org_id = e.org_id and r2.connector = e.connector and r2.workspace = e.workspace
+         and r2.record_key = e.record_key and (coalesce(r2.version_rank, r2.occurred_at), r2.id)
+    > (coalesce(e.version_rank, e.occurred_at), e.id)
+         and (
+           (e.kind in ('message', 'file') and r2.kind in ('message', 'file'))
+           or (e.kind = 'record.change' and r2.kind = 'record.change'
+             and r2.connection_id = e.connection_id
+             and exists (
+               select 1 from event_log m
+                where m.connection_id = e.connection_id and m.record_key = e.record_key
+                  and m.kind = 'record.change' and m.org_id = e.org_id
+                  and exists (select 1 from (select r from "readable_set"($6, $7) r ) v(c) where v.c = m.container offset 0)
+                  
+                  and jsonb_exists_any(m.body -> 'presentation', $8::text[]))))
+         and exists (select 1 from (select r from "readable_set"($9, $10) r ) v(c) where v.c = r2.container offset 0)
+         and r2.occurred_at <= $11
+         
+         and exists (select 1 from passage p2 where p2.event_id = r2.id)))
+       -- Per row, never hashed: without offset 0 the planner hashes this subquery over every flagged record and keyed
+       -- version in the org, a cost that grows with the store instead of the page.
+       offset 0))
+    
+    and p.event_id = any($12::text[])
+    
+    
+    and p.occurred_at >= $13
+    and p.occurred_at < $14
+     and p.seq = 0

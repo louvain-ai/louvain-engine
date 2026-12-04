@@ -1,6 +1,6 @@
 -- first-passages.sql.firstPassages, found by its text
 -- parameters: 7
--- read by: the keyword mode
+-- read by: one collection; one collection, the passages; one collection, the documents; a reader naming one they read and one they cannot
 -- plan on Postgres 17: Unique (Result, Sort > Seq Scan on passage (Seq Scan on event_log, Seq Scan on event_log, Function Scan))
 
 
@@ -19,7 +19,7 @@
        and container = any($3::text[])
        and event_id = any($4::text[])
       and occurred_at <= $5
-      and text ~ '[0-9]'
+      
      order by event_id,
       coalesce(strpos(regexp_replace(text, '\s+', ' ', 'g'), (select regexp_replace(f.fragment, '\s+', ' ', 'g')
       from unnest($6::text[], $7::text[]) as f(event_id, fragment) where f.event_id = passage.event_id)) > 0,

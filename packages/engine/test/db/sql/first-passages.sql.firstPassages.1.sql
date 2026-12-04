@@ -1,7 +1,7 @@
 -- first-passages.sql.firstPassages, found by its text
--- parameters: 5
+-- parameters: 6
 -- read by: a figure written another way; between two dates; the ranked view, every page; a matched search paged to its end
--- plan on Postgres 17: Unique (Result, Sort > Seq Scan on passage (Seq Scan on event_log, Seq Scan on event_log))
+-- plan on Postgres 17: Unique (Result, Seq Scan on readable_container, Sort > Seq Scan on passage (Seq Scan on event_log, Seq Scan on event_log))
 
 
     select distinct on (event_id) id::text, event_id, seq, text, container, author, relayed, occurred_at,
@@ -16,9 +16,9 @@
                 and coalesce('knowledge'::text, 'reference') <> 'knowledge') as reference
       from passage
      where org_id = $2
-       and container = any($3::text[])
-       and event_id = any($4::text[])
-      and occurred_at <= $5
+       and container = any(array(select r from "readable_set"($3, $4) r ))
+       and event_id = any($5::text[])
+      and occurred_at <= $6
       
      order by event_id,
       

@@ -1,4 +1,5 @@
 import type { ReadContext } from "../fence.js";
+import { retryingStoredSets } from "../fence-set.js";
 import { hooksOf } from "../hooks.js";
 import { type Owner, type Scope, scope } from "./core.js";
 import { documentFence, sourceJoin } from "./join.js";
@@ -27,11 +28,25 @@ export async function resolveSource(
   const found = await documentOf(context, s, id);
   if (!found || version === undefined || version === found.recordId) return found;
   const { sql } = context;
-  const [row] = await sql<ResolvedSource[]>`
+  const [row] = await retrying(
+    context,
+    () => sql<ResolvedSource[]>`
     select d.id as "documentId", r.event_id as "recordId"
-    ${sourceJoin(sql)} where ${documentFence(sql, s)} and d.id = ${found.documentId} and r.event_id = ${version}`;
+    ${sourceJoin(sql)} where ${documentFence(sql, s, "unnest")} and d.id = ${found.documentId} and r.event_id = ${version}`,
+  );
   return row ?? null;
 }
+
+/**
+ * A read that names the reader's stored set, retried once when that set was not held (`retryingStoredSets`, as
+ * `bounded` does); inside a caller's transaction the set is written again and the error is the caller's.
+ */
+const retrying = <T>(context: ReadContext, read: () => Promise<T>): Promise<T> =>
+  retryingStoredSets(
+    context.store.sql,
+    read,
+    typeof (context.sql as { savepoint?: unknown }).savepoint !== "function",
+  );
 
 async function documentOf(
   context: ReadContext,
@@ -39,14 +54,19 @@ async function documentOf(
   id: string,
 ): Promise<ResolvedSource | null> {
   const { sql } = context;
-  // Two keyed lookups rather than one OR, which cannot use either key's index.
-  const [row] = await sql<ResolvedSource[]>`
+  // Two keyed lookups rather than one OR, which cannot use either key's index. The id drives each leg, so the set is
+  // tested per row, never chosen by: the reader's stored set by its digest (`"unnest"`, `fence-set.ts`; measured at
+  // 5,000 containers, 62 → 7 ms and 0.5 MB → 100 bytes a call, the same rows).
+  const [row] = await retrying(
+    context,
+    () => sql<ResolvedSource[]>`
     (select d.id as "documentId", r.event_id as "recordId"
-      ${sourceJoin(sql)} where ${documentFence(sql, s)} and d.id = ${id} and r.event_id = d.current_event_id)
+      ${sourceJoin(sql)} where ${documentFence(sql, s, "unnest")} and d.id = ${id} and r.event_id = d.current_event_id)
     union all
     (select d.id as "documentId", r.event_id as "recordId"
-      ${sourceJoin(sql)} where ${documentFence(sql, s)} and r.event_id = ${id})
-    limit 1`;
+      ${sourceJoin(sql)} where ${documentFence(sql, s, "unnest")} and r.event_id = ${id})
+    limit 1`,
+  );
   if (row) return row;
   if (!UUID_SHAPE.test(id)) return null;
   // A saved file: what its id names is the build's to say (`ReadHooks.detail`); the open build has none.

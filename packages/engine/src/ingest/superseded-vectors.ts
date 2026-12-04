@@ -69,9 +69,12 @@ export async function dropSupersededVectors(
       ? null
       : ((await sql<{ id: string | null }[]>`select max(e.id) as id from (${versions}) e`)[0]?.id ??
         null);
+  // Each set is made once, from the versions out (`materialized`): a plan cannot then walk every passage of the org
+  // for each passage it updates, whatever the statistics say, so the cost is the record's own versions and passages.
   const candidates = sql`
+    with e as materialized (${versions})
     select p.id, f.valid_from, f.known_from
-      from (${versions}) e
+      from e
       join passage p on p.event_id = e.id and p.org_id = e.org_id
       cross join lateral (${witness(sql, writeHooksOf(writes).filters.wholeKeys)}) f
      where p.vector_dropped_at is null and ${superseded(sql, writeHooksOf(writes).filters.wholeKeys)}
@@ -81,10 +84,11 @@ export async function dropSupersededVectors(
     return { passages: row?.n ?? 0, lastEvent: last };
   }
   const dropped = await sql<{ id: string }[]>`
+    with c as materialized (${candidates})
     update passage p
        set embedding = null, ${contextVectorNull(writeHooksOf(writes).passageRules, sql)}
            vector_dropped_at = now(), superseded_valid_from = c.valid_from, superseded_known_from = c.known_from
-      from (${candidates}) c
+      from c
      where p.id = c.id and p.vector_dropped_at is null
     returning p.id::text as id`;
   if (dropped.length > 0) telemetryOf(writes).count("passage.vectors.dropped", dropped.length, {});
