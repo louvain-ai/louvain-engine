@@ -31,7 +31,7 @@ const answer =
   (query: (body: Body) => Response | null = () => null) =>
   (url: string, init: RequestInit | undefined): Response => {
     const body = bodyOf(init);
-    const own = url.startsWith("http://query.invalid") ? query(body) : null;
+    const own = new URL(url).hostname === "query.invalid" ? query(body) : null;
     return own ?? Response.json({ vectors: body.texts.map((t) => [Number(t)]), space: SPACE });
   };
 const where = (calls: { url: string; init: RequestInit | undefined }[]) =>
@@ -191,7 +191,7 @@ test("one call at a time: a second small call while one is on the background lan
   let release: (() => void) | undefined;
   await withFetch(
     async (url, init) => {
-      if (url.startsWith("http://query.invalid"))
+      if (new URL(url).hostname === "query.invalid")
         await new Promise<void>((resolve) => {
           release = resolve;
         });
