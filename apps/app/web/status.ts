@@ -19,13 +19,15 @@ export const onStatus = (then: (s: Status | null) => void) => {
   then(latest);
 };
 
-const documents = (n: number) => `${n.toLocaleString("en-GB")} document${n === 1 ? "" : "s"}`;
+/** How many documents, said as a floor when the count stopped at its cap. */
+const documents = ({ documents: n, bounded }: Status) =>
+  `${bounded ? "At least " : ""}${n.toLocaleString("en-GB")} document${n === 1 ? "" : "s"}`;
 
 function drawCard(s: Status): void {
   card.replaceChildren(
     h("p", { className: "eyebrow" }, "Engine"),
     h("p", { className: "card-line" }, h("span", { className: "dot" }), "Reachable"),
-    h("p", { className: "card-line" }, documents(s.documents)),
+    h("p", { className: "card-line" }, documents(s)),
     h(
       "ul",
       { className: "card-list" },
@@ -60,7 +62,7 @@ export async function refreshStatus(): Promise<void> {
   try {
     latest = await status();
     button.dataset.state = "up";
-    line.textContent = documents(latest.documents);
+    line.textContent = documents(latest);
     drawCard(latest);
   } catch (err) {
     if (err instanceof SignedOut) return;

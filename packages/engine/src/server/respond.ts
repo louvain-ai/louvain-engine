@@ -6,6 +6,7 @@
  * are rows of the same table.
  */
 import type { Route } from "@louvain/engine-core";
+import { withFenceMemo } from "../read/fence-memo.js";
 import type { BrowserSessions } from "./browser-session.js";
 import { authorized, type Readers } from "./readers.js";
 import type { ReadingFor } from "./reading.js";
@@ -87,7 +88,10 @@ export async function respond(
       : unauthorized();
   const reader = "reader" in admission ? admission.reader : null;
   if (reader === null) return unauthorized();
-  return found.handle(bare, { ...answering.reading(reader.principal), reader: reader.name });
+  // One resolution of the reader for the whole request, however many reads it fences.
+  return withFenceMemo(() =>
+    found.handle(bare, { ...answering.reading(reader.principal), reader: reader.name }),
+  );
 }
 
 /**

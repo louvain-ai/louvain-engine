@@ -187,6 +187,10 @@ class Handler(BaseHTTPRequestHandler):
                 if exact_boost is not None and not _finite(exact_boost):
                     self._send(400, {"error": "exactBoost must be a finite number"})
                     return
+                variants = req.get("variants")
+                if variants is not None and not isinstance(variants, bool):
+                    self._send(400, {"error": "variants must be true or false"})
+                    return
                 narrow = {k: req[k] for k in ("ids", "apps", "from", "to", "figures") if req.get(k) is not None}
                 if any(k in narrow and not isinstance(narrow[k], list) for k in ("ids", "apps")):
                     self._send(400, {"error": "ids and apps must be lists"})
@@ -221,10 +225,10 @@ class Handler(BaseHTTPRequestHandler):
                 boxes, query = [str(c) for c in containers], str(req.get("query") or "")
                 try:
                     if last:
-                        self._send(200, search_last(store, org, boxes, query, limit, as_of, narrow))
+                        self._send(200, search_last(store, org, boxes, query, limit, as_of, narrow, variants))
                         return
                     hits, took_ms = search(
-                        store, org, boxes, query, limit, as_of, title_boost, narrow, exact_boost, order, need
+                        store, org, boxes, query, limit, as_of, title_boost, narrow, exact_boost, order, need, variants
                     )
                 except FilterUnsupported as err:
                     self._send(409, {"error": "filter_unsupported", "field": str(err)})

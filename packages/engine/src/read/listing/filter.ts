@@ -2,7 +2,7 @@ import { FILE_TYPE_RULES } from "@louvain/engine-core";
 import type { Queryable } from "../../store/sql.js";
 import type { ContainerSetShape } from "../fenced.js";
 import { filterApp, namedConnection } from "./apps.js";
-import { arrived, markedBy, sentBy } from "./filter-asks.js";
+import { arrived, genreIn, markedBy, sentBy } from "./filter-asks.js";
 import type { AddedFilters } from "./filter-seam.js";
 import type { Listing, SearchInput } from "./input.js";
 import { documentFence } from "./join.js";
@@ -76,7 +76,7 @@ export function listingFilter(
     ${direction(listing)}
     ${input.starredBy ? sql`and (${markedBy(added, s, input.starredBy)})` : sql``}
     ${input.narrow ? sql`and (${added.narrowed(sql, s, input.narrow)})` : sql``}
-    ${input.news ? sql`and (${arrived(added, sql, { alias: "e", revision: "r" })})` : sql``}
+    ${input.news ? sql`and (${arrived(added, sql, { alias: "e", revision: "r" })})` : sql``} ${input.genres?.length ? sql`and (${genreIn(added, sql, { orgId: s.orgId, genres: [...input.genres] })})` : sql``}
     and ${dateWindow(sql, input)}`;
 }
 /** One filter's values: the single field and the list together (`SearchInput` `apps`, `kinds`, …). */

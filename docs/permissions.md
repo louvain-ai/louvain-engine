@@ -58,15 +58,27 @@ the counts the app's status shows.
 ## Who can read what
 
 - **Every read is fenced, one way.** A read calls `fence()` (`packages/engine/src/read/fence.ts`), which resolves
-  the reader's **readable set** (the collections they may see) once per call from the resolver its read context
-  carries (the host's `readableSet`) and returns a `Reader`. Only `readContextOf` makes a context, so no read can be
-  handed a resolver it was not made with. Only `fence()` can make a `Reader`, so no read can build a set of its own.
+  the reader's **readable set** (the collections they may see) from the resolver its read context carries (the host's
+  `readableSet`) and returns a `Reader`. Within one request the set is resolved once (`read/fence-memo.ts`): the
+  server opens one per read request, and a search one for itself. Only `readContextOf` makes a context, so no read can
+  be handed a resolver it was not made with. Only `fence()` can make a `Reader`, so no read can build a set of its own.
   Every statement puts the reader in its WHERE clause through one predicate, `fenced()`, before it orders, limits or
   folds. No row outside the set is ranked, counted or returned, and no read writes a collection filter of its own.
+- **The set is a relation the statement joins.** The host answers with a set-returning SQL function and its
+  arguments, `{ fn, args }`, and every fenced statement joins it: `container in (select r from readable_set($1, $2)
+  r)`. The set is read where it is used, as of that statement, and never crosses the wire
+  (`packages/engine/src/read/relation.ts`). Its rows are listed once per request for what filters outside Postgres
+  (the keyword index); code that needs them too asks `readableOf(sql, resolver, reader)` from `@louvain/engine`, which
+  checks the relation as a read does. A host that cannot express a relation answers with a list; a large list is written once to
+  `fence_set_member`, keyed by its org and the sha256 of its own members, and each statement names it by that key
+  (`packages/engine/src/read/fence-set.ts`; its writer and sweep, `packages/engine/src/store/fence-sets.ts`). The key
+  is the content, so it cannot name a wider set, a narrowed set is a different key, and a set that is not held fails
+  the read (SQLSTATE `LVF01`) rather than reading nothing or everything. A set unused for a day is deleted.
 - **It fails closed.** An empty set, an unknown reader or a malformed org id reads nothing. A permission store that
   cannot answer is an error, never an empty set.
-- **This build's host serves one org.** The default reader's set is every collection loaded, and a named reader's is
-  the loaded collections its grant names (`packages/engine/src/host/standalone.ts`).
+- **This build's host serves one org.** The default reader's set is every collection loaded, answered as the relation
+  `readable_set(org, reader)` over the rows the loader writes, and a named reader's is the loaded collections its grant
+  names, as a list (`packages/engine/src/host/standalone.ts`).
 
 The engine's database tests read as two readers through the real server, and as readers of part of the corpus: a
 hidden collection is never listed, counted or searched, a hidden document never opened, and an identifier only a hidden
@@ -78,16 +90,39 @@ What a deployment decides, the engine reads through one `Host` (`packages/engine
 
 | Member | What it decides | When the host has none |
 | --- | --- | --- |
-| `readableSet` | Who may read what: the collections a reader may read, and any record admitted by id (none here) | Required |
+| `readableSet` | Who may read what: a relation naming the collections a reader may read, or their list, and any record admitted by id (none here) | Required |
 | `endpoints` | How a sidecar that is not a plain HTTP service is reached | Plain HTTP |
 
 Each entry point hands its host to the engine it builds (`createEngine({ host: openHost(store.sql, grants), … })`), and
 every read runs on the engine's context, which carries that host's `readableSet` (`fence(context, viewer)`): nothing
 binds it, and no read reaches a resolver its context was not made with. A deployment with access rules of its own
-binds a host whose `readableSet` answers them, in code; a configuration cannot name one. One ships with the engine:
-`@louvain/engine-pg-rebac` reads the set from [pg_rebac](https://github.com/louvain-ai/pg_rebac), SpiceDB's answer
-projected into Postgres, and keeps its three answers apart: a set, a reader never asked or whose set is too old to
-trust (looked up once through rebacd), and unavailable, which fails the read and is never an empty set
+binds a host whose `readableSet` answers them, in code; a configuration cannot name one.
+
+```ts
+// packages/engine-core/src/host.ts
+type ReadableRelation = {
+  fn: string; // a set-returning function the resolver registered in `relations`
+  args: readonly (string | readonly string[] | Readonly<Record<string, string>>)[]; // bound, never spliced
+  settings?: Readonly<Record<string, string>>; // session settings it reads, checked in the statement
+};
+type ReadableSetResolver = {
+  readableSet(reader: string, orgId: string): Promise<ReadableRelation | readonly string[]>;
+  relations?: readonly string[];
+  admitted(reader: string, orgId: string): string[];
+};
+```
+
+The function's name is the one piece of SQL a host hands the engine. It is written into a statement only when the
+resolver registered it in code and it is an identifier; anything else is refused before a statement is sent. Its
+arguments are parameters. A setting it names is never set by the engine: the statement requires
+`current_setting(name) = value`, so a session that does not hold it reads nothing.
+
+One host ships with the engine: `@louvain/engine-pg-rebac` reads the set from
+[pg_rebac](https://github.com/louvain-ai/pg_rebac), SpiceDB's answer projected into Postgres. On a pool whose sessions
+hold the org's `rebac.tenant` (a startup parameter) it answers with `rebac.readable_set(reader)`, which pg_rebac writes
+to be inlined as a semi-join; on any other pool, with the list. It keeps its three answers apart: a set, a reader never
+asked or whose set is too old to trust (looked up once through rebacd), and unavailable, which fails the read and is
+never an empty set
 ([`packages/plugins/engine-pg-rebac`](https://github.com/louvain-ai/louvain-engine/blob/main/packages/plugins/engine-pg-rebac/README.md); the runnable example is
 [`examples/pg-rebac`](https://github.com/louvain-ai/louvain-engine/blob/main/examples/pg-rebac/README.md)). A deployment whose work is
 owned by a queue hands the queue's work to the engine it builds as a write hook (`WriteHooks.work`,

@@ -8,6 +8,7 @@ import {
   keywordRetriever,
   openReading,
   openStore,
+  readableOf,
   settingsOf,
   storeSettings,
 } from "@louvain/engine";
@@ -165,6 +166,59 @@ describe("pgRebac on pg_rebac's SQL", { skip: skipWithoutDatabase }, () => {
       pgRebac(sql, { tenantOf }).readableSet(node, org),
       (err: Error & { code?: string }) => err.code === "RB400",
     );
+  });
+
+  test("on a pool whose sessions hold the tenant, the engine joins rebac.readable_set and reads the list's rows", async () => {
+    const tenanted = postgres(db.url, {
+      max: 2,
+      onnotice: () => {},
+      connection: { "rebac.tenant": org },
+    });
+    const another = postgres(db.url, {
+      max: 1,
+      onnotice: () => {},
+      connection: { "rebac.tenant": "another-tenant" },
+    });
+    try {
+      const resolver = pgRebac(tenanted, { tenantOf });
+      const answered = await resolver.readableSet("alice", org);
+      assert.deepEqual(answered, {
+        fn: "rebac.readable_set",
+        args: ["alice"],
+        settings: { "rebac.tenant": org },
+      });
+      const joined = await readableOf(tenanted, resolver, { principal: "alice", orgId: org });
+      assert.ok(joined.relation, "read through the relation");
+      assert.deepEqual(
+        [...joined.containers].sort(),
+        await pgRebac(sql, { tenantOf }).readableSet("alice", org),
+      );
+      assert.deepEqual(await resolver.readableSet("bob", org), []);
+      await assert.rejects(resolver.readableSet("carol", org), PermissionsUnavailable);
+      await assert.rejects(resolver.readableSet("erin", org), ReaderNotProjected);
+      // A relation read where its `rebac.tenant` is not the session's never reads another's rows: with none set,
+      // pg_rebac refuses (RB400); with another set, the statement's gate admits nothing.
+      const stated = {
+        fn: "rebac.readable_set",
+        args: ["carol"],
+        settings: { "rebac.tenant": org },
+      };
+      const replayed = { ...resolver, readableSet: async () => stated };
+      await assert.rejects(
+        readableOf(sql, replayed, { principal: "carol", orgId: org }),
+        (err: Error & { code?: string }) => err.code === "RB400",
+      );
+      const elsewhere = await readableOf(another, replayed, { principal: "carol", orgId: org });
+      assert.deepEqual(elsewhere.containers, [], "carol's rows in another tenant are not read");
+      assert.deepEqual(
+        await another`select c from rebac.readable_set('carol') c`.then((r) => r.length),
+        1,
+        "though that tenant holds them",
+      );
+    } finally {
+      await tenanted.end({ timeout: 5 });
+      await another.end({ timeout: 5 });
+    }
   });
 
   test("through the engine's fence: a set reads, nothing reads nothing, and unavailable fails the read", async () => {

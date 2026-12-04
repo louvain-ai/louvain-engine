@@ -3,6 +3,7 @@ import { test } from "node:test";
 import { defineEngine, PluginRefused } from "@louvain/engine-core";
 import { departures, settingsOf } from "../src/config/settings.js";
 import { keywordRetriever } from "../src/plugins/retriever-keyword/index.js";
+import { openKeywordIndex } from "../src/read/keyword/titled.js";
 
 /**
  * The search's settings are the configuration's: `settings` in `engine.config.ts`, one schema, each setting at its default
@@ -12,6 +13,7 @@ import { keywordRetriever } from "../src/plugins/retriever-keyword/index.js";
 test("no settings is every setting at today's default", () => {
   assert.deepEqual(settingsOf(undefined), {
     retrieval: { searchQuestion: true },
+    keyword: { tiers: true, variants: false, exactBoost: 0 },
     rerank: { window: 30, feed: "passage", passageChars: 3_000, documentChars: 16_000, blend: 0.5 },
     server: { toolDeadlineMs: 60_000 },
   });
@@ -28,6 +30,15 @@ test("a setting stated is kept and its group's others keep their defaults", () =
     "rerank.window 150 (default 30)",
     "rerank.blend 1 (default 0.5)",
   ]);
+});
+
+test("the keyword settings reach the open build's keyword index, and its requests", () => {
+  const set = settingsOf({ keyword: { tiers: false, variants: true, exactBoost: 2 } });
+  const index = openKeywordIndex(set.keyword);
+  assert.equal(index.tiers, false);
+  assert.deepEqual(index.asks, { variants: true, exactBoost: 2 });
+  assert.deepEqual(openKeywordIndex().asks, { variants: false, exactBoost: 0 });
+  assert.equal(openKeywordIndex().tiers, true);
 });
 
 test("a value out of range, or a setting that does not exist, stops the start by its path", () => {

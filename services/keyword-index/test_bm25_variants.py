@@ -17,6 +17,7 @@ Every document here is invented: a pottery studio's notes, written for this test
 import subprocess
 import sys
 import tempfile
+import urllib.error
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
@@ -71,9 +72,9 @@ def start(tmpdir: str, variants: bool, old_schema: str = "") -> tuple[subprocess
     return proc, base
 
 
-def ids(base: str, query: str, org: str = "o1") -> list[str]:
-    r = request(base, "POST", "/search", {"org": org, "containers": ["c1"], "query": query, "limit": 10})
-    return [h["id"] for h in r["hits"]]
+def ids(base: str, query: str, org: str = "o1", **asks: object) -> list[str]:
+    body = {"org": org, "containers": ["c1"], "query": query, "limit": 10, **asks}
+    return [h["id"] for h in request(base, "POST", "/search", body)["hits"]]
 
 
 def main() -> None:
@@ -91,9 +92,21 @@ def main() -> None:
                     check("ON: another org's compound is never returned", "other-org" not in found, str(found))
                     soc = ids(base, "SOC2 prep")
                     check("ON: a container outside the fence is never returned", "other-container" not in soc, str(soc))
+                    off = ids(base, query, variants=False)
+                    check("ON, a request asking variants false: as OFF", off[:1] != ["target"], str(off))
                 else:
                     check("OFF: the common words' documents outrank it", found[:1] != ["target"], str(found))
                     check("OFF: SOC 2 does not reach SOC2", "soc-joined" not in ids(base, "SOC 2 timeline"))
+                    asked = ids(base, query, variants=True)
+                    check("OFF, a request asking variants: as ON", asked[:1] == ["target"], str(asked))
+                    tiered = ids(base, "SOC 2", variants=True, strategy="last")
+                    check("OFF, a tiered request asking variants reaches SOC2", "soc-joined" in tiered, str(tiered))
+                    try:
+                        request(base, "POST", "/search", {"org": "o1", "containers": ["c1"], "query": "x", "variants": 1})
+                        refused = 200
+                    except urllib.error.HTTPError as err:
+                        refused = err.code
+                    check("a variants that is not true or false is refused", refused == 400, str(refused))
             finally:
                 stop(proc)
     for shape in ("header", "bare"):

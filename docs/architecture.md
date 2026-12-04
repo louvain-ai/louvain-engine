@@ -45,8 +45,10 @@ package), and nothing it reaches opens a socket, a file or a timer while it load
 what, what none of them does, and how each is checked is the [security model](security-model.md).
 - `src/ingest/`: one ingest for every source (its sources in `src/ingest/sources/`). It adds a new key, leaves an
   unchanged one alone, replaces an updated one and withdraws a removed one.
-- `src/read/`: the fenced reads. Every read resolves the reader's readable set once and applies it inside each
-  statement it sends. Listing and reading documents, by collection and folder, are `src/read/listing/`.
+- `src/read/`: the fenced reads. Every read resolves the reader's readable set once per request and applies it inside
+  each statement it sends: the host's relation joined in place (`packages/engine/src/read/relation.ts`), or a list, a
+  large one by the digest it was stored under (`packages/engine/src/read/fence-set.ts`).
+  Listing and reading documents, by collection and folder, are `src/read/listing/`.
 - `src/search/`: the search as stages: the pool, the fused legs, the rerank, the documents.
 - `src/server/`: the tool server: its routes, the MCP tools (`src/server/tools/`) and the HTTP ingest door.
 - `src/cli/`: what `./engine` prints and parses; `src/host/`: how an entry builds its engine (whose set each reader

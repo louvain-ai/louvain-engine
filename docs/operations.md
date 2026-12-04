@@ -154,7 +154,7 @@ App:            http://127.0.0.1:8080/app/
 Postgres:       running on port 5434
 Embeddings:     running on port 8091
 Keyword index:  running on port 8095
-Reranker:       not running
+Local reranker: not running
 Documents:      4 loaded
 Token file:     .engine/token
 ```

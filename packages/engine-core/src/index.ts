@@ -1,9 +1,9 @@
 /**
  * The core's one entry point: what a plugin, a configuration and an application built on the engine are written
- * against. The kinds of plugin and their contracts, the configuration and its registry, the routes a surface serves,
- * the Host a deployment binds, who reads, and the pure functions of ranking. Nothing here does I/O or holds process
- * state.
- */ export * from "./ask/answerer.js";
+ * against: the plugin kinds and their contracts, the configuration and its registry, the routes a surface serves, the
+ * Host a deployment binds, who reads, and the pure functions of ranking. Nothing here does I/O or holds state.
+ */
+export * from "./ask/answerer.js";
 export * from "./caller.js";
 export * from "./civil-time.js";
 export * from "./deadline.js";

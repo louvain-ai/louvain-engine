@@ -34,6 +34,34 @@ begin
   end loop;
   return null;
 end $function$;
+CREATE OR REPLACE FUNCTION fence_set_digest(members text[])
+ RETURNS bytea
+ LANGUAGE sql
+ IMMUTABLE PARALLEL SAFE STRICT
+AS $function$
+  select sha256(coalesce(string_agg(int4send(octet_length(c)) || textsend(c), ''::bytea order by o), ''::bytea))
+  from unnest(members) with ordinality as u (c, o)
+$function$;
+CREATE OR REPLACE FUNCTION fence_set_held(org uuid, set_digest bytea)
+ RETURNS boolean
+ LANGUAGE plpgsql
+ STABLE PARALLEL SAFE
+AS $function$
+begin
+  if not exists (select 1 from fence_set where org_id = org and digest = set_digest) then
+    raise exception 'fence set not held' using errcode = 'LVF01', detail = encode(set_digest, 'hex');
+  end if;
+  return true;
+end
+$function$;
+CREATE OR REPLACE FUNCTION readable_set(p_org uuid, p_principal text)
+ RETURNS SETOF text
+ LANGUAGE sql
+ STABLE PARALLEL SAFE
+AS $function$
+  select r.container from readable_container r
+  where r.org_id = p_org and r.principal_id = p_principal
+$function$;
 CREATE OR REPLACE FUNCTION source_revision_org_fill()
  RETURNS trigger
  LANGUAGE plpgsql
@@ -89,6 +117,17 @@ create table event_log (
   first_indexed_at timestamp with time zone,
   version_rank timestamp with time zone
 ) with (autovacuum_vacuum_scale_factor=0.02, autovacuum_vacuum_threshold=5000, autovacuum_vacuum_insert_scale_factor=0.02, autovacuum_analyze_scale_factor=0.02, autovacuum_vacuum_cost_limit=1000);
+create table fence_set (
+  org_id uuid not null,
+  digest bytea not null,
+  size integer not null,
+  used_at timestamp with time zone default now() not null
+);
+create table fence_set_member (
+  org_id uuid not null,
+  digest bytea not null,
+  container text not null
+);
 create table ingest_collection (
   org_id uuid not null,
   collection text not null,
@@ -189,6 +228,10 @@ alter table event_log add constraint event_log_index_status_check CHECK ((index_
 alter table event_log add constraint event_log_occurred_precision_check CHECK (((occurred_precision IS NULL) OR (occurred_precision = ANY (ARRAY['day'::text, 'month'::text, 'year'::text, 'unknown'::text]))));
 alter table event_log add constraint event_log_outcome_check CHECK ((outcome = ANY (ARRAY['pending'::text, 'quarantined'::text])));
 alter table event_log add constraint event_log_pkey PRIMARY KEY (id);
+alter table fence_set add constraint fence_set_digest_check CHECK ((octet_length(digest) = 32));
+alter table fence_set add constraint fence_set_pkey PRIMARY KEY (org_id, digest);
+alter table fence_set add constraint fence_set_size_check CHECK ((size > 0));
+alter table fence_set_member add constraint fence_set_member_pkey PRIMARY KEY (org_id, digest, container);
 alter table ingest_collection add constraint ingest_collection_lists_check CHECK ((lists = ANY (ARRAY['all'::text, 'some'::text])));
 alter table ingest_collection add constraint ingest_collection_pkey PRIMARY KEY (org_id, collection);
 alter table ingest_retired add constraint ingest_retired_pkey PRIMARY KEY (org_id, collection, item_key, revision);
@@ -207,6 +250,8 @@ alter table source_revision add constraint source_revision_pkey PRIMARY KEY (eve
 alter table container_parent add constraint container_parent_org_id_fkey FOREIGN KEY (org_id) REFERENCES org(id) ON DELETE CASCADE;
 alter table embedding_space add constraint embedding_space_org_id_fkey FOREIGN KEY (org_id) REFERENCES org(id) ON DELETE CASCADE;
 alter table event_log add constraint event_log_org_id_fkey FOREIGN KEY (org_id) REFERENCES org(id) ON DELETE CASCADE;
+alter table fence_set add constraint fence_set_org_id_fkey FOREIGN KEY (org_id) REFERENCES org(id) ON DELETE CASCADE;
+alter table fence_set_member add constraint fence_set_member_org_id_digest_fkey FOREIGN KEY (org_id, digest) REFERENCES fence_set(org_id, digest) ON DELETE CASCADE;
 alter table ingest_collection add constraint ingest_collection_org_id_fkey FOREIGN KEY (org_id) REFERENCES org(id) ON DELETE CASCADE;
 alter table ingest_retired add constraint ingest_retired_org_id_fkey FOREIGN KEY (org_id) REFERENCES org(id) ON DELETE CASCADE;
 alter table injection_flag add constraint injection_flag_event_id_fkey FOREIGN KEY (event_id) REFERENCES event_log(id) ON DELETE CASCADE;
@@ -229,6 +274,7 @@ CREATE INDEX event_log_org_container_idx ON event_log USING btree (org_id, conta
 CREATE INDEX event_log_org_occurred_idx ON event_log USING btree (org_id, occurred_at DESC, id DESC);
 CREATE INDEX event_log_record_key_idx ON event_log USING btree (org_id, connector, workspace, record_key) WHERE (record_key IS NOT NULL);
 CREATE INDEX event_log_record_versions_idx ON event_log USING btree (record_key) WHERE ((record_key IS NOT NULL) AND (kind = ANY (ARRAY['message'::text, 'file'::text])));
+CREATE INDEX fence_set_used_at_idx ON fence_set USING btree (used_at);
 CREATE INDEX passage_container_order_idx ON passage USING btree (org_id, container, occurred_at, event_id) WHERE (seq = 0);
 CREATE INDEX passage_embedding_idx ON passage USING hnsw (embedding vector_cosine_ops);
 CREATE UNIQUE INDEX passage_event_seq_idx ON passage USING btree (event_id, seq);

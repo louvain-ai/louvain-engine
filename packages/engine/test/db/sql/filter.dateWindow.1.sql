@@ -1,8 +1,8 @@
 -- filter.dateWindow, found by its text
 -- parameters: 19
 -- under: set local statement_timeout = 15000; set local jit = off; set local plan_cache_mode = force_custom_plan
--- read by: the list view over a range nothing matches; a reader's list view, every page; listing: a collection, every page; listing by staff: a collection, every page; listing by staff: inside a hidden collection
--- plan on Postgres 17: Aggregate > Limit > Sort > Hash Join (Seq Scan on event_log, Hash > Hash Join (Seq Scan on event_log, Hash > Hash Join (Seq Scan on source_revision, Hash > Seq Scan on source_document)))
+-- read by: listing: a collection, every page; listing by staff: a collection, every page; listing by staff: inside a hidden collection
+-- plan on Postgres 17: Aggregate > Limit > Sort > Nested Loop (Hash Join (Seq Scan on source_revision, Hash > Hash Join (Seq Scan on event_log, Hash > Seq Scan on source_document)), Index Scan on event_log using event_log_pkey)
 
 select count(*)::int as count from (
     select 1 from source_document d join source_revision r on r.event_id = d.current_event_id
@@ -18,7 +18,7 @@ select count(*)::int as count from (
     
     
     
-    
+     
     and ($7::date is null or d.current_modified_at >= ($8::date::timestamp at time zone $9)) and ($10::date is null or d.current_modified_at < (($11::date + 1)::timestamp at time zone $12)) and (cardinality($13::text[]) = 0
       or coalesce(r.presentation->>'service',
   coalesce($14::jsonb ->> d.connector, d.connector)) = any($15::text[]))

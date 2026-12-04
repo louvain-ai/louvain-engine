@@ -51,3 +51,36 @@ test("an index that answers without tiers fails the call and says so once", asyn
   await assert.rejects(bm25Tiers(index, ask), /bm25 tiers 500/);
   await new Promise((done) => server.close(done));
 });
+
+test("a request names the index's variants only when the read states them, and a plain search its exact weight", async () => {
+  const bodies: Record<string, unknown>[] = [];
+  const server = createServer((req, res) => {
+    let raw = "";
+    req.on("data", (c: Buffer) => {
+      raw += c.toString();
+    });
+    req.on("end", () => {
+      bodies.push(JSON.parse(raw) as Record<string, unknown>);
+      res.setHeader("content-type", "application/json");
+      res.end(JSON.stringify({ hits: [], asked: 1 }));
+    });
+  });
+  await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+  process.env.LOUVAIN_BM25_URL = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  const { bm25Tiers } = await import("../src/read/keyword/tiers.js");
+  const { bm25Endpoint } = await import("../src/store/keyword-index.js");
+  const index = bm25Endpoint();
+  const ask = { orgId: "o", containers: ["c"], query: "seat-hours", limit: 1 };
+  try {
+    await bm25Tiers(index, ask);
+    await bm25Tiers(index, { ...ask, variants: true, exactBoost: 2 });
+    await index.search({ ...ask, variants: true, exactBoost: 2 });
+  } finally {
+    server.close();
+  }
+  assert.equal("variants" in (bodies[0] ?? {}), false);
+  assert.equal(bodies[1]?.variants, true);
+  assert.equal("exactBoost" in (bodies[1] ?? {}), false);
+  assert.equal(bodies[2]?.variants, true);
+  assert.equal(bodies[2]?.exactBoost, 2);
+});

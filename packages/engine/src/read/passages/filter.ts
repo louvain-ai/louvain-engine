@@ -1,7 +1,7 @@
 import type { Queryable } from "../../store/sql.js";
 import { bounded } from "../bounded.js";
 import type { ReadContext, Reader } from "../fence.js";
-import { fenced } from "../fenced.js";
+import { fenced, readableRows } from "../fenced.js";
 import { documentPredicates, hasDocumentFilters } from "../filters.js";
 import { hooksOf } from "../hooks.js";
 import { instantOf } from "../instant.js";
@@ -20,11 +20,10 @@ import { windowsPredicate } from "./windows.js";
  */
 export function newerVersionRead(sql: Queryable, fence: Reader, at: VersionAt) {
   // The viewer's whole readable set, never a search's narrowed one: a version they read retires an older one anywhere.
-  const readable = fence.readable ?? fence.containers;
   return newerVersionHeld(sql, {
     // Each version's collection is tested on its own row (`offset 0`): the planner never drives the join from the set.
     here: (column) =>
-      sql`exists (select 1 from unnest(${readable}::text[]) v(c) where v.c = ${column} offset 0)`,
+      sql`exists (select 1 from (${readableRows(sql, fence)}) v(c) where v.c = ${column} offset 0)`,
     at,
   });
 }

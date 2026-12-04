@@ -1,6 +1,6 @@
 import type { Viewer } from "@louvain/engine-core";
 import { telemetry } from "../../observability/telemetry.js";
-import type { Queryable } from "../../store/sql.js";
+import { type Queryable, UUID } from "../../store/sql.js";
 import { locateQuote } from "../../text/words.js";
 import { bounded } from "../bounded.js";
 import { fence, type ReadContext, type Reader } from "../fence.js";
@@ -13,7 +13,6 @@ import { readOffRows } from "./read-off-pages.sql.js";
 import { revisionTextRows } from "./record-texts.sql.js";
 import type { PassageRead } from "./types.js";
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** A receipt panel shows a page of citations; past this the caller is walking, which is `search`'s job. */
 const BY_ID_MAX = 200;
 

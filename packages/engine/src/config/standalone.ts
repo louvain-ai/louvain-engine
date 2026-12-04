@@ -4,14 +4,18 @@
  * refuses the start, naming it; the reply deadline is the configuration's (`settings.server.toolDeadlineMs`).
  */
 import { environment } from "./environment.js";
+import { readOnFirstUse } from "./first-use.js";
 import type { Settings } from "./settings.js";
 
-/** Bytes, characters and milliseconds a file read may take (`readers/bounded.ts`), read once at load. */
-export const fileReadLimits = {
-  maxBytes: environment("LOUVAIN_FILE_MAX_BYTES"),
-  maxChars: environment("LOUVAIN_FILE_MAX_CHARS"),
-  deadlineMs: environment("LOUVAIN_FILE_READ_DEADLINE_MS"),
-};
+/** Bytes, characters and milliseconds a file read may take (`readers/bounded.ts`), read once on first use. */
+export const fileReadLimits = readOnFirstUse(
+  () => ({
+    maxBytes: environment("LOUVAIN_FILE_MAX_BYTES"),
+    maxChars: environment("LOUVAIN_FILE_MAX_CHARS"),
+    deadlineMs: environment("LOUVAIN_FILE_READ_DEADLINE_MS"),
+  }),
+  { maxBytes: true, maxChars: true, deadlineMs: true },
+);
 
 /** The tool server's port (a whole number from 1 to 65535), and how long a tool call's reply may take (its engine's). */
 export function serverSettings(settings: Settings): { port: number; toolDeadlineMs: number } {

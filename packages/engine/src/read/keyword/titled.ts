@@ -72,6 +72,8 @@ export type WordsTest = {
  *                open build has none, its index holding a title as the document's header.
  *   `words`      the words test (`WordsTest`): the open build's is the index's tiers' (`tier-words.ts`); a build that
  *                keeps a second matcher hands its own.
+ *   `asks`       what every read adds to its request to the index: its compounds' spellings (`variants`) and the
+ *                weight of its unstemmed words (`exactBoost`, which a tiered read does not ask). None: the index's own.
  *   `endpoint`   the index's endpoint (`store/keyword-index.ts` `Bm25Endpoint`): its settings, read on its first call, and its group
  *                commit. The open build makes one per engine (`openKeywordIndex`); a build that keeps one index for
  *                its process hands the door's (`bm25`).
@@ -84,8 +86,12 @@ export type KeywordIndex = {
   documents: boolean;
   tiers: boolean;
   words: WordsTest;
+  asks?: KeywordAsks;
   endpoint: Bm25Endpoint;
 };
+
+/** What a keyword read asks of the index beside its words (`Settings.keyword`). */
+export type KeywordAsks = { variants: boolean; exactBoost: number };
 
 /**
  * The open build's best passage: the one holding the index's snippet for its record, the fragment where the search's
@@ -121,11 +127,16 @@ export const OPEN_KEYWORD_INDEX: KeywordIndex = {
   documents: true,
   tiers: true,
   words: tierWords,
+  asks: { variants: false, exactBoost: 0 },
   endpoint: bm25,
 };
 
-/** The open build's keyword index for one engine (`createEngine`): an endpoint of that engine's own. */
-export const openKeywordIndex = (): KeywordIndex => ({
+/** The open build's keyword index for one engine (`createEngine`): its settings, and an endpoint of its own. */
+export const openKeywordIndex = (
+  settings: { tiers: boolean } & KeywordAsks = { tiers: true, variants: false, exactBoost: 0 },
+): KeywordIndex => ({
   ...OPEN_KEYWORD_INDEX,
+  tiers: settings.tiers,
+  asks: { variants: settings.variants, exactBoost: settings.exactBoost },
   endpoint: bm25Endpoint(),
 });

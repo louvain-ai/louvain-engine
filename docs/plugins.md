@@ -460,7 +460,11 @@ export type Reading = {
   readonly answerer: One<"answerer"> | null;
   tools(): readonly ListedTool[];
   tool(name: string, args: Record<string, unknown>): Promise<{ readonly [field: string]: unknown }>;
-  counts(): Promise<{ documents: number; collections: { name: string; documents: number }[] }>;
+  counts(): Promise<{
+    documents: number;
+    collections: { name: string; documents: number }[];
+    bounded: boolean; // past 10,000 documents every figure is "at least"
+  }>;
 };
 ```
 

@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { createReadStream, existsSync, mkdirSync, readFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { writeRecords } from "./corpus/records.js";
+import type { Units } from "./corpus/split.js";
 import { EMBEDDER_ENV, embedderAnswers } from "./embedder.js";
 import { BENCHMARK, SCORED_SEARCH } from "./scored.js";
 
@@ -25,8 +26,8 @@ export function sh(
     throw new Error(`${command} ${args.join(" ")} exited ${run.status ?? run.signal}`);
 }
 
-/** The evaluator at its commit, the corpus archive checked by its sha256, and the corpus as records. */
-export async function prepare(p: Place, keepHeldOut: boolean): Promise<void> {
+/** The evaluator at its commit, the corpus archive checked by its sha256, and the corpus as records in `units`. */
+export async function prepare(p: Place, keepHeldOut: boolean, units: Units): Promise<void> {
   const benchmark = join(p.state, "benchmark");
   mkdirSync(p.state, { recursive: true });
   if (!existsSync(benchmark))
@@ -40,9 +41,9 @@ export async function prepare(p: Place, keepHeldOut: boolean): Promise<void> {
   const corpus = join(p.state, "corpus");
   if (!existsSync(corpus)) sh("unzip", ["-q", archive, "-d", corpus], { cwd: p.state });
   const heldOut = keepHeldOut ? new Set<string>() : heldOutOf(p.data);
-  const count = await writeRecords(corpus, join(p.state, "records.jsonl"), heldOut);
+  const count = await writeRecords(corpus, join(p.state, "records.jsonl"), { heldOut, units });
   console.log(
-    `${count.documents} documents as ${count.items} items; ${count.heldOut} held out, as the scored index held them`,
+    `${count.documents} documents as ${count.items} items by ${units}; ${count.heldOut} held out, as the scored index held them`,
   );
   console.log(`not carried by the engine's item: ${JSON.stringify(count.notCarried)}`);
 }

@@ -1,0 +1,36 @@
+{
+  "name": "louvain-engine",
+  "version": "0.0.0",
+  "description": "Permission-aware retrieval for enterprise AI: npx louvain-engine up starts the engine in ./louvain-engine.",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/louvain-ai/louvain-engine.git"
+  },
+  "homepage": "https://github.com/louvain-ai/louvain-engine#readme",
+  "bugs": {
+    "url": "https://github.com/louvain-ai/louvain-engine/issues"
+  },
+  "author": "Louvain AI Ltd",
+  "type": "module",
+  "bin": {
+    "louvain-engine": "bin/louvain-engine.mjs"
+  },
+  "files": [
+    "bin",
+    "tree",
+    "tree.json",
+    "NOTICE"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "os": [
+    "darwin",
+    "linux"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  }
+}

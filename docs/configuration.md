@@ -61,6 +61,9 @@ export default defineEngine({
 | Setting | Default | What it does |
 | --- | --- | --- |
 | `retrieval.searchQuestion` | `true` | The search tool takes `question`, the person's question, and searches it beside the query; `false` removes the argument, and a call that sends it is refused by name |
+| `keyword.tiers` | `true` | A keyword search asks every word, then fewer (the index's tiers); `false` asks one BM25 query of all the words |
+| `keyword.variants` | `false` | A compound's other spellings are searched too: "seat-hours" as "seathours", "SOC 2" as "soc2" |
+| `keyword.exactBoost` | 0 (0 to 10) | The weight of the search's words matched unstemmed, beside the stemmed text; 0 is off. It applies only with `keyword.tiers` `false` |
 | `rerank.window` | 30 | How many documents go to the reranker |
 | `rerank.feed` | `"passage"` | `"document"` sends each document's whole text instead of its best passage |
 | `rerank.passageChars` | 3000 (at least 200) | Characters of a passage sent |

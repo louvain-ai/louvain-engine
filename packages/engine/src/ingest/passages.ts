@@ -41,7 +41,11 @@ export async function writePassages(
     const rows = await stage("ingest.embed", () =>
       embedRevisions(
         writes,
-        parts.map(({ i, pieces }) => ({ missing: pieces, planned: records[i]?.planned ?? null })),
+        parts.map(({ i, pieces }) => ({
+          missing: pieces,
+          planned: records[i]?.planned ?? null,
+          from: (records[i] as PassageWrite).ctx,
+        })),
       ),
     );
     const counts = await stage("ingest.write", () =>

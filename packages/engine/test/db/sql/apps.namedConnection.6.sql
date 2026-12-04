@@ -1,10 +1,11 @@
 -- apps.namedConnection, found by its text
--- parameters: 23
+-- parameters: 19
 -- under: set local statement_timeout = 15000; set local jit = off; set local plan_cache_mode = force_custom_plan
--- read by: the list view over a range nothing matches; a reader's list view, every page; listing: a collection, every page; listing by staff: a collection, every page; listing by staff: inside a hidden collection
--- plan on Postgres 17: Limit > Result (Sort > Hash Join (Seq Scan on event_log, Hash > Hash Join (Seq Scan on event_log, Hash > Hash Join (Seq Scan on source_revision, Hash > Seq Scan on source_document)), Seq Scan on injection_flag), Seq Scan on event_log > Seq Scan on container_parent, Seq Scan on event_log)
+-- read by: one collection; a reader naming one they read and one they cannot
+-- plan on Postgres 17: Limit > Result (Sort > Nested Loop (Nested Loop (Nested Loop (Hash Join (Seq Scan on source_document, Hash > Unique > Sort > Append (Nested Loop (Seq Scan on source_document, Function Scan), Hash Join (Seq Scan on source_document, Hash > Seq Scan on source_revision))), Index Scan on source_revision using source_revision_item_idx), Index Scan on event_log using event_log_pkey), Index Scan on event_log using event_log_pkey, Seq Scan on injection_flag), Seq Scan on event_log > Seq Scan on container_parent, Seq Scan on event_log)
 
-select d.id, r.event_id as "versionId", coalesce(r.presentation->>'service',
+
+      select d.id, r.event_id as "versionId", coalesce(r.presentation->>'service',
   coalesce($1::jsonb ->> d.connector, d.connector)) as app,
   (select case when exists (
       select 1 from container_parent cp
@@ -21,27 +22,20 @@ select d.id, r.event_id as "versionId", coalesce(r.presentation->>'service',
   r.presentation #>> '{document,via}' as via, r.presentation #>> '{document,agent}' as "generatedAgent",
   r.presentation #>> '{document,onBehalfOf}' as "generatedOnBehalfOf",
   (select x.marker from injection_flag x
-    where x.event_id = r.event_id and x.org_id = d.org_id) as "instructionMarker", left(r.content, 600) as excerpt
-    from source_document d join source_revision r on r.event_id = d.current_event_id
+    where x.event_id = r.event_id and x.org_id = d.org_id) as "instructionMarker", d.native_id as "nativeId"
+      from source_revision r join source_document d on d.id = r.source_id
   join event_log e on e.id = r.event_id
   join event_log ce on ce.id = d.current_event_id
-  cross join lateral (select d.id, d.series_key, d.current_modified_at as modified_at) lead_row where d.org_id = $4 and e.org_id = $5 and ce.org_id = $6
+      where d.org_id = $4 and e.org_id = $5 and ce.org_id = $6
     and e.container = any($7::text[]) and ce.container = any($8::text[])
-    and true and true 
-    and d.id = any($9::text[])
-    
-    
-    
-    
-    
-    
-    
-    and ($10::date is null or d.current_modified_at >= ($11::date::timestamp at time zone $12)) and ($13::date is null or d.current_modified_at < (($14::date + 1)::timestamp at time zone $15)) and (cardinality($16::text[]) = 0
-      or coalesce(r.presentation->>'service',
-  coalesce($17::jsonb ->> d.connector, d.connector)) = any($18::text[]))
-    and ($19 = '' or case when exists (
-      select 1 from container_parent cp
-      where cp.org_id = "ce".org_id and cp.child = "ce".container and not (cp.parent = any($20::text[]))
-    ) then null else "ce".connection_id::text end = $21)
-      
-    order by d.current_modified_at desc, d.id asc limit $22 offset $23
+    and true and true and r.event_id = d.current_event_id and d.id in (select d.id from source_document d
+    join unnest($9::text[], $10::text[]) as feed(connector, workspace)
+      on d.connector = feed.connector and d.workspace = feed.workspace
+    where d.org_id = $11 and d.native_id = $12 union select d.id from source_revision r join source_document d on d.current_event_id = r.event_id
+    where r.org_id = $13 and d.org_id = $14
+      -- sql-shape: source_revision_org_title_key_idx's own expression, read as an index equality
+      and lower(left(r.title, $15)) = any(array[lower(left($16, $17))])
+      -- sql-shape: the whole title, re-checked on the rows that indexed key returned
+      and lower(r.title) = any(array[lower($18)]))
+      order by d.current_modified_at desc, d.id
+      limit $19

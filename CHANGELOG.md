@@ -7,6 +7,36 @@ tool's output or the configuration; its entry says how.
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-04
+
+### Added
+
+- **On npm.** `@louvain/engine-core`, `@louvain/engine`, `@louvain/engine-pg-rebac` and the packages they depend on,
+  `@louvain/doctext`, `@louvain/embeddings` and `@louvain/netguard`, are published at this version. Each is imported by
+  its root (`@louvain/doctext` also by `./reading` and `./text`), and each carries this licence and notice.
+- **Keyword settings.** `keyword.tiers`, `keyword.variants` and `keyword.exactBoost` in `engine.config.ts` set how the
+  keyword index searches, and are sent with every keyword read. The defaults search as 0.2.0 did.
+- **`readableOf`.** `@louvain/engine` exports `readableOf(sql, resolver, reader)`: a reader's readable set as its
+  host answers it, listed. A relation is checked as a read checks it and its rows are read once; a list is returned
+  as given. Code that needs the collections themselves, not a fenced read, asks it.
+
+### Changed
+
+- **The readable set is a relation.** A host's `readableSet` answers with a relation, `{ fn, args, settings? }`: a
+  set-returning SQL function the resolver registers in `relations`, and its arguments for one reader. Every fenced
+  statement joins it in place, and a list is still accepted from a host that cannot express one. The engine's own host
+  answers with `readable_set(org, reader)`; `@louvain/engine-pg-rebac` answers with `rebac.readable_set(reader)` on a
+  pool that holds the org's `rebac.tenant`, and with the list on any other pool. A host written for 0.2.0 that returns
+  a list keeps working; one that names a function must register it, or the read is refused. A read request resolves
+  its reader once.
+- **A reader's set is sent once.** The readable set a read is fenced by is stored under its digest the first time it
+  is used, and later reads name the digest instead of sending every collection again.
+- **An unchanged text is not embedded again.** A record restated as a new version takes its earlier version's vectors
+  for every passage whose words did not change.
+- **Schema.** `fence_set`, `fence_set_member` and the function `readable_set` are new. An install made by 0.2.0 or 0.1.0 is refused by
+  `./engine up` until it is upgraded: run `./engine reindex` once (it applies `db/upgrades/` in one transaction,
+  keeping your documents), then `./engine up`.
+
 ## [0.2.0] - 2026-11-29
 
 ### Added

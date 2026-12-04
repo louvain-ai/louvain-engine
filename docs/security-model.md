@@ -15,10 +15,14 @@ reader reads the loaded collections its grant names; any other reader reads noth
 
 ## What the fence guarantees
 
-- **One answer per call.** `fence()` asks the host once each time it is called, through the resolver the read's
-  context was made with, and returns a `Reader`: the organisation, its collections and its admitted records. A search
-  calls it for each of its stages, so the host is asked more than once per search, and a host whose answer changes
-  between those calls can give its stages different sets. Nothing outside the fence's own module makes a `Reader`.
+- **One answer per request.** `fence()` asks the host through the resolver the read's context was made with, and
+  returns a `Reader`: the organisation, its collections and its admitted records. Inside a request (a read request to
+  the server, or one search) the first answer for a reader is the request's, so its stages read one set; outside one,
+  each call asks again. A failed answer is not kept. Nothing outside the fence's own module makes a `Reader`.
+- **A relation is joined, never trusted as text.** A host may answer with a SQL function and its arguments, which each
+  fenced statement joins. The function's name must be one the host registered in code and an identifier, or the read
+  is refused before any statement is sent; its arguments are bound parameters, and a setting it reads is checked in the
+  statement, never set.
 - **It fails closed.** An organisation id that is not a UUID, a blank reader id, an empty set, or a narrowing that keeps
   nothing reads nothing: the fence returns no `Reader`, or one with no collections, and no row comes back. A host that
   cannot answer throws. An error is never read as

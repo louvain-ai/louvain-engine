@@ -73,6 +73,27 @@ const AtLoad = z.object({
     .describe(
       "Texts in one request to the sidecar (8; at most 256). Internal: a measured bound; its default is the measured one.",
     ),
+  LOUVAIN_EMBEDDINGS_SMALL_BATCH: raw
+    .transform((v) => wholeOf("LOUVAIN_EMBEDDINGS_SMALL_BATCH", v) ?? 0)
+    .describe(
+      "An indexing call of at most this many texts goes to the query sidecar's background lane instead of the bulk sidecar; unset, none does. Internal: set by a deployment whose bulk sidecar stops when idle, from its measured call sizes.",
+    ),
+  LOUVAIN_EMBEDDINGS_SMALL_BATCH_PER_MINUTE: whole(
+    "LOUVAIN_EMBEDDINGS_SMALL_BATCH_PER_MINUTE",
+    20,
+  ).describe(
+    "How many texts a minute this process may send to the query sidecar's background lane (20); past it, small calls take the bulk sidecar. Internal: a measured bound on the query sidecar's CPU.",
+  ),
+  LOUVAIN_EMBEDDINGS_BULK_IN_PROCESS: raw
+    .transform((v) => v === "true")
+    .describe(
+      "Indexing embeds in this process, with the in-process model, even where a query sidecar is named; only `true`. Internal: set on a process that is never on an answer's path (a queue worker), never on one that answers questions.",
+    ),
+  LOUVAIN_EMBEDDINGS_LOCAL_CONCURRENCY: raw
+    .transform((v) => wholeOf("LOUVAIN_EMBEDDINGS_LOCAL_CONCURRENCY", v))
+    .describe(
+      "Forward passes of the in-process model at once in this process; unset, no limit. Internal: set by the deployment that runs indexing in process.",
+    ),
   LOUVAIN_EMBEDDINGS_THREADS: raw
     .transform((v) => wholeOf("LOUVAIN_EMBEDDINGS_THREADS", v))
     .describe(

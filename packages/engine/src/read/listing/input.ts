@@ -50,6 +50,11 @@ export type SearchInput = {
   timeZone?: string | undefined;
   /** Only what an arrivals view counts, by the predicate an application binds (`filter-seam.ts` `arrived`). */
   news?: "1" | undefined;
+  /**
+   * Only records carrying one of these genres, by the predicate an application binds (`filter-seam.ts` `genreIn`); a
+   * build that binds none refuses it. Which genres are the application's (a Library's "Set aside as notifications").
+   */
+  genres?: readonly string[] | undefined;
   offset: number;
   /** `skip`: no facet read; the client keeps the ones it has (they do not depend on the app filter). */
   facets?: "skip" | undefined;

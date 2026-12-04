@@ -27,6 +27,21 @@ const engine = createEngine({ store, embedder: embedderFor(host), plugins, host,
 A reader reads as their reader name, SpiceDB's `user:<t>/<name>`, and a container is the engine's own id
 (`ingest/<collection>/<folder>`), written as `container:<t>/<id>`, where `<t>` is what `tenantOf` gives.
 
+## Joined, not listed
+
+On a pool whose sessions hold the org's `rebac.tenant`, the resolver answers with the relation `rebac.readable_set(<reader>)`,
+and every fenced statement the engine sends joins it: pg_rebac inlines it as a semi-join on its own index, and the set
+never leaves Postgres. Set it once, as a startup parameter in the database URL:
+
+```sh
+DATABASE_URL="postgres://engine@db/engine?rebac.tenant=acme"
+```
+
+The answer comes from one statement, `rebac.breadth`, which runs pg_rebac's own check, so the three answers below hold
+unchanged. The relation names its `rebac.tenant`, and each statement requires the session to hold that value: a
+session holding another reads nothing, and one holding none is refused by pg_rebac (`RB400`). On any other pool the
+resolver answers with the list, read in a transaction that sets `rebac.tenant` for it alone.
+
 ## Three answers, never confused
 
 | pg_rebac says | The resolver | The read |

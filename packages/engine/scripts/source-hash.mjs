@@ -4,7 +4,8 @@
  * `packages/`, and the open app (`apps/app`) (each one's `src`, and `web` where it has one, its tsconfig files and its
  * manifest), the compiler settings
  * they extend and the root lockfile, each by path and bytes in path order. A package is one the workspace file
- * (`pnpm-workspace.yaml`) names and whose manifest has a `build` script, so adding one needs no list here. The build
+ * (`pnpm-workspace.yaml`) names and whose manifest has a `build` script and does not opt out (`"engineHash": false`),
+ * so adding one needs no list here. The build
  * writes it to `dist/.source-hash` of the engine; a test or a dev run in the API reads the engine from `dist`, so the
  * source repository's build check recomputes it and refuses when they differ, and the open wrapper builds and restarts
  * its server by it. A content hash, not a timestamp: a checkout or a touched file does not make a stale build look
@@ -49,9 +50,11 @@ function workspaceDirs(root) {
     )
     .filter((dir) => {
       const manifest = join(dir, "package.json");
-      return (
-        existsSync(manifest) && Boolean(JSON.parse(readFileSync(manifest, "utf8")).scripts?.build)
-      );
+      if (!existsSync(manifest)) return false;
+      const pkg = JSON.parse(readFileSync(manifest, "utf8"));
+      // A package that says the engine's build is not keyed on it (`"engineHash": false`) is one the engine never
+      // reads: hashing it would make each of its edits stale the engine's `dist`.
+      return Boolean(pkg.scripts?.build) && pkg.engineHash !== false;
     });
 }
 

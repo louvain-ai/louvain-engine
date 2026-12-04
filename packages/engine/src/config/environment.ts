@@ -1,7 +1,7 @@
 /**
  * Every environment name the open engine reads, declared once: its name, what it accepts, its default and one line of
  * what it does. How a search reads and ranks is not here: that is `settings` in `engine.config.ts` (`settings.ts`). Two
- * schemas, by when a name is read: `AtLoad`, parsed once where its module loads (or where `config` is built), and
+ * schemas, by when a name is read: `AtLoad`, parsed once where its module loads (or where `config` is first read), and
  * `Live`, parsed at each call, so one process can serve both arms of a measurement. `environment(name)` parses
  * one name from the environment as it is now; nothing else in the engine reads `process.env` for a name. A name
  * `.env.example` does not offer says why in its line ("Internal: …"); a test holds this declaration, `.env.example`

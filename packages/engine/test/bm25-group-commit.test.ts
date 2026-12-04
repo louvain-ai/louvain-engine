@@ -74,7 +74,7 @@ test("a burst shares commits; a late arrival waits for the next; a failure is it
   }
 });
 
-test("an add and its commit from different sidecar processes are a restart: the job retries (Tier 2 review, SF1)", async () => {
+test("an add and its commit from different sidecar processes are a restart: the job retries", async () => {
   let boot: string | undefined = "boot-a";
   let restartAfterAdd = false;
   const server = createServer((req, res) => {

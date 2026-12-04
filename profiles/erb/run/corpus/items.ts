@@ -1,6 +1,6 @@
 import { authorOf, firstLine, occurredAt, titleOf } from "./fields.js";
 import { type Doc, kindOf } from "./source.js";
-import { type Part, splitDocument } from "./split.js";
+import { type Part, partsOf, type Units } from "./split.js";
 
 /** One record as `./engine ingest records --records` reads it (the engine's ingest item), one line of the records file. */
 export type Item = {
@@ -15,10 +15,10 @@ export type Item = {
 };
 
 /** A document as the items it is sent as, dated and attributed as the scored load did it. */
-export function documentItems(doc: Doc, raw: string): Item[] {
+export function documentItems(doc: Doc, raw: string, units: Units = "message"): Item[] {
   const text = raw.includes("\u0000") ? raw.replaceAll("\u0000", "") : raw;
   const title = titleOf(doc.source, text);
-  return splitDocument(doc.source, text, doc.dsid).map((part) => ({
+  return partsOf({ source: doc.source, text, dsid: doc.dsid }, units).map((part) => ({
     key: part.key,
     text: textOf(part, title ?? firstLine(text)),
     kind: kindOf(doc.source),

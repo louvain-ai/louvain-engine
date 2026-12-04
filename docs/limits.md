@@ -24,6 +24,7 @@ costs only that leg, and the page names it in `degraded`.
 | A ranked page | 24 documents, the first 10 in full | |
 | A compact hit's excerpt | 200 characters | |
 | A list-view page | 1 to 100 documents, 50 by default | |
+| A reader's document count (the app's status, `counts()`) | 10,000 documents, then "at least" | |
 | `exclude` | 200 ids | |
 | Documents that lead as what a search names | 20 | |
 | Keys of one search looked up | 3 | |

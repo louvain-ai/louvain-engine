@@ -121,7 +121,11 @@ const tools = await mcp().create();
 const reading = (principal: string) => ({
   tools: () => [],
   tool: async () => ({}),
-  counts: async () => ({ documents: 0, collections: [{ name: principal, documents: 0 }] }),
+  counts: async () => ({
+    documents: 0,
+    collections: [{ name: principal, documents: 0 }],
+    bounded: false,
+  }),
   answerer: null,
 });
 const readers = readerTable([

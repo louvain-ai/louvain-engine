@@ -48,7 +48,7 @@ test("a route that throws answers internal and leaves a scrubbed line naming it 
   const read = {
     tools: () => [],
     tool: async () => ({}),
-    counts: async () => ({ documents: 0, collections: [] }),
+    counts: async () => ({ documents: 0, collections: [], bounded: false }),
     answerer: null,
   };
   const server = await serve(

@@ -101,12 +101,17 @@ type Hit = { id: string; score: number; snippet?: { text: string } | null };
 async function indexHits(context: ReadContext, read: IndexRead): Promise<Hit[]> {
   const { fence, query, limit, asOf, narrowing = {} } = read;
   const at = instantOf(asOf, "passages.search").validAt;
-  const ask = { orgId: fence.orgId, containers: fence.containers, query, limit: limit * 2 };
-  return hooksOf(context).keyword.tiers
-    ? (
-        await bm25Tiers(hooksOf(context).keyword.endpoint, { ...ask, asOf: at, narrow: narrowing })
-      ).hits.map(tierOrdered)
-    : await hooksOf(context).keyword.endpoint.search({ ...ask, asOf: at, ...narrowing });
+  const { tiers, endpoint, asks } = hooksOf(context).keyword;
+  const ask = {
+    orgId: fence.orgId,
+    containers: fence.containers,
+    query,
+    limit: limit * 2,
+    ...asks,
+  };
+  return tiers
+    ? (await bm25Tiers(endpoint, { ...ask, asOf: at, narrow: narrowing })).hits.map(tierOrdered)
+    : await endpoint.search({ ...ask, asOf: at, ...narrowing });
 }
 
 /**

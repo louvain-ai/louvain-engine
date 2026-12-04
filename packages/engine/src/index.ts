@@ -12,13 +12,22 @@ export { type SearchLineHit, searchLine } from "./cli/search-line.js";
 export { counted, printable } from "./cli/terminal-text.js";
 export { databaseUrl, storeSettings } from "./config/engine.js";
 export { departures, type Settings, settingsOf } from "./config/settings.js";
+// The bearer a call to one of the engine's own sidecars carries (`LOUVAIN_SIDECAR_TOKEN`), for a caller that runs one beside it.
+export { sidecarAuthHeaders } from "./config/sidecar-auth.js";
 // The engine, the store it runs on, its settings and its host.
 export { createEngine, type Engine, type EngineParts } from "./engine.js";
 export { embedderFor } from "./host/embedder.js";
 export { openHost } from "./host/standalone.js";
+// A text cut into the passages it is written as, under a build's own passage rules.
+export { chunk } from "./ingest/cut.js";
 export { ingestFrom } from "./ingest/ingest.js";
 export { IngestRefused, OriginRefused } from "./ingest/ownership.js";
+export type { PassageRules } from "./ingest/passage-rules.js";
+// One accepted version of a document, as the engine's writers read it.
+export type { Revision } from "./ingest/revision.js";
 export { IngestSourceRefused, openSource, sourceNamed } from "./ingest/sources/index.js";
+// The id an ingest event carries: a ULID, so a caller that writes events mints them as the engine does.
+export { ulid } from "./ingest/ulid.js";
 export { figuresRetriever } from "./plugins/retriever-figures/index.js";
 export { keywordRetriever } from "./plugins/retriever-keyword/index.js";
 export { vectorRetriever } from "./plugins/retriever-vector/index.js";
@@ -26,6 +35,8 @@ export { vectorRetriever } from "./plugins/retriever-vector/index.js";
 export { folder } from "./plugins/source-folder/index.js";
 export { records } from "./plugins/source-records/index.js";
 export { mcp } from "./plugins/surface-mcp/index.js";
+// A reader's readable set as its host answers it, listed: a relation checked and its rows read once, or the list.
+export { readableOf } from "./read/relation.js";
 // Ingest: the sources, their file readers, the run and what it prints.
 export { fileReaderLane } from "./readers/index.js";
 export { IngestDoorRefused, ingestDoor } from "./server/ingest-route.js";
@@ -41,3 +52,5 @@ export { serve } from "./server/serve.js";
 export { EngineTokenRefused } from "./server/token.js";
 export { openSearch, poolOf } from "./server/tools/run.js";
 export { openStore } from "./store/pool.js";
+// A pool or an open transaction: what a read runs on, inside a commit's transaction or outside one.
+export type { Queryable } from "./store/sql.js";

@@ -34,6 +34,9 @@ type TierAsk = {
   limit: number;
   asOf?: string | undefined;
   narrow?: Bm25Narrowing & { ids?: readonly string[] };
+  /** The index's own setting when absent; a tier asks no unstemmed field, so `exactBoost` is not sent. */
+  variants?: boolean;
+  exactBoost?: number;
 };
 
 /**
@@ -52,6 +55,7 @@ export async function bm25Tiers(index: Bm25Endpoint, args: TierAsk): Promise<Tie
       query: args.query,
       limit: args.limit,
       strategy: "last",
+      ...(args.variants !== undefined ? { variants: args.variants } : {}),
       ...(args.asOf ? { asOf: args.asOf } : {}),
       ...args.narrow,
     }),

@@ -7,17 +7,23 @@ import { PermissionsUnavailable, pgRebac, ReaderNotProjected } from "../src/inde
 
 /**
  * The resolver's three answers against a stand-in pool: a set, a reader never asked (looked up once, then read
- * again), and unavailable, which throws. No answer but a set the database gave is ever `[]`.
+ * again), and unavailable, which throws. No answer but a set the database gave is ever `[]`. A pool whose sessions
+ * hold the reader's `rebac.tenant` (`session`) is answered with the relation, from one statement outside a transaction.
  */
 type Answer = { breadth: number; set: string[] } | { code: string; hint?: string };
 const ORG = "6f1c2a8e-0d4b-4c39-9a52-3e7d1f0b8c61";
 
-/** A pool whose transactions answer from `answers`, one per read, recording each statement and its values. */
-function pool(answers: Answer[]) {
+/** A pool whose reads answer from `answers`, one per read, recording each statement and its values. */
+function pool(answers: Answer[], session?: string) {
   const said: { text: string; values: unknown[] }[] = [];
-  const begin = async (run: (tx: unknown) => Promise<unknown>) => {
+  const probed: { text: string; values: unknown[] }[] = [];
+  const next = () => {
     const answer = answers.shift();
     if (!answer) throw new Error("no more answers");
+    return answer;
+  };
+  const begin = async (run: (tx: unknown) => Promise<unknown>) => {
+    const answer = next();
     const tx = async (strings: TemplateStringsArray, ...values: unknown[]) => {
       const text = strings.join("$");
       said.push({ text, values });
@@ -28,7 +34,15 @@ function pool(answers: Answer[]) {
     };
     return run(tx);
   };
-  return { sql: { begin } as unknown as Sql, said };
+  // The probe: `rebac.breadth` only when the session's `rebac.tenant` is the reader's, as its `case` says.
+  const bare = async (strings: TemplateStringsArray, ...values: unknown[]) => {
+    probed.push({ text: strings.join("$"), values });
+    if (session === undefined || values[0] !== session) return [{ n: null }];
+    const answer = next();
+    if ("code" in answer) throw Object.assign(new Error("raised"), answer);
+    return [{ n: answer.breadth }];
+  };
+  return { sql: Object.assign(bare, { begin }) as unknown as Sql, said, probed };
 }
 
 const tenantOf = (orgId: string) => `t-${orgId}`;
@@ -208,4 +222,41 @@ test("a lookup carries rebacd's bearer token when one is given, and none otherwi
   const bare = pool([{ code: "RB404" }, { breadth: 0, set: [] }]);
   await pgRebac(bare.sql, { tenantOf, lookup: url }).readableSet("lee", ORG);
   assert.deepEqual(authorizations, ["Bearer s3cret", undefined]);
+});
+
+test("a pool whose sessions hold the reader's tenant is answered with the relation, from one statement", async () => {
+  const { sql, said, probed } = pool([{ breadth: 2, set: [] }], `t-${ORG}`);
+  const resolver = pgRebac(sql, { tenantOf });
+  assert.deepEqual(await resolver.readableSet("alice", ORG), {
+    fn: "rebac.readable_set",
+    args: ["alice"],
+    settings: { "rebac.tenant": `t-${ORG}` },
+  });
+  assert.deepEqual(resolver.relations, ["rebac.readable_set"]);
+  assert.equal(probed.length, 1);
+  assert.match(probed[0]?.text ?? "", /current_setting\('rebac.tenant', true\) = \$/);
+  assert.deepEqual(probed[0]?.values, [`t-${ORG}`, "alice"]);
+  assert.equal(said.length, 0, "no transaction is opened");
+});
+
+test("on a pool holding the tenant, a reader of nothing is a list of nothing, never a relation", async () => {
+  const { sql } = pool([{ breadth: 0, set: [] }], `t-${ORG}`);
+  assert.deepEqual(await pgRebac(sql, { tenantOf }).readableSet("bob", ORG), []);
+});
+
+test("on a pool holding the tenant, a reader never asked is looked up once, then answered with the relation", async () => {
+  lookups = [];
+  status = 200;
+  const { sql } = pool([{ code: "RB404" }, { breadth: 1, set: [] }], `t-${ORG}`);
+  const set = await pgRebac(sql, { tenantOf, lookup: url }).readableSet("erin", ORG);
+  assert.equal("fn" in set && set.fn, "rebac.readable_set");
+  assert.deepEqual(lookups, [{ tenant: `t-${ORG}`, principal: "erin" }]);
+});
+
+test("a pool whose sessions hold another tenant is answered with the list, read under the reader's own", async () => {
+  const { sql, said } = pool([{ breadth: 1, set: ["ingest/handbook/a"] }], "t-elsewhere");
+  assert.deepEqual(await pgRebac(sql, { tenantOf }).readableSet("alice", ORG), [
+    "ingest/handbook/a",
+  ]);
+  assert.deepEqual(said[0]?.values, [`t-${ORG}`]);
 });

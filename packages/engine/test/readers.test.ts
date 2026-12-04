@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { DEFAULT_READER, type ReadableSetResolver } from "@louvain/engine-core";
+import { DEFAULT_READER } from "@louvain/engine-core";
 import { granted } from "../src/host/standalone.js";
 import { collectionOf, ITEM_FEED } from "../src/ingest/item-feed.js";
 import { addReader, readerFiles, removeReader } from "../src/server/reader-files.js";
@@ -107,20 +107,22 @@ test("the engine's host reads a named reader's grant over what is loaded, the de
     containerId(ITEM_FEED, "hand", "."),
   ];
   const asked: string[] = [];
-  const projection: ReadableSetResolver = {
-    readableSet: async (principal) => {
-      asked.push(principal);
-      return principal === DEFAULT_READER ? loaded : ["anything/a/projection/holds"];
-    },
-    admitted: () => [],
+  const projection = async (orgId: string) => {
+    asked.push(orgId);
+    return loaded;
   };
   const host = granted(projection, { alice: ["handbook"], bob: [], constructor: ["desk"] });
   const org = "6f1c2a3e-4b5d-4c6e-8f70-819203a4b5c6";
-  assert.deepEqual(await host.readableSet(DEFAULT_READER, org), loaded);
+  // The default reader is the projection's relation, joined by every statement; a grant is cut from a list.
+  assert.deepEqual(await host.readableSet(DEFAULT_READER, org), {
+    fn: "readable_set",
+    args: [org, DEFAULT_READER],
+  });
+  assert.deepEqual(host.relations, ["readable_set"]);
   assert.deepEqual(await host.readableSet("alice", org), loaded.slice(0, 2));
   assert.deepEqual(await host.readableSet("bob", org), []);
   assert.deepEqual(await host.readableSet("carol", org), []);
   assert.deepEqual(await host.readableSet("toString", org), []);
   assert.deepEqual(await host.readableSet("constructor", org), [loaded[2]]);
-  assert.deepEqual(asked, [DEFAULT_READER, DEFAULT_READER, DEFAULT_READER]);
+  assert.deepEqual(asked, [org, org], "the loaded list is read only for a granted reader");
 });

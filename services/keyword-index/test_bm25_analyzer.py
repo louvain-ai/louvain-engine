@@ -49,7 +49,7 @@ DOCS = [
     {"id": "look-alike", "org": "o1", "container": "c1", "occurredAt": AT, "text": "SUP-1043: the lift is out."},
     {"id": "datasheet", "org": "o1", "container": "c1", "occurredAt": AT, "header": "datasheet-FS-4471-revA",
      "text": "datasheet-FS-4471-revA\nThe FS-4471 sensor reads to 0.1 degrees."},
-    # Prose that says "note 5" in passing: the owner's policy pages. A search for the key NOTE5 is not one for them.
+    # Prose that says "note 5" in passing: policy pages. A search for the key NOTE5 is not one for them.
     *[
         {"id": f"policy-{n}", "org": "o1", "container": "c1", "occurredAt": AT, "header": f"{n} policy",
          "text": f"{n.capitalize()} policy\nNote: 5 working days of notice. Note 5 applies to contractors."}
@@ -151,7 +151,7 @@ def main() -> None:
                     # A word held only in a title is held: the last word completes to it.
                     check("ON: a title's word completes the last word", completed("lantern")[0] == ["lanternfish"],
                           str(completed("lantern")))
-                    # The owner's case: the document NAMED note-05 is in the top two for every spelling, above prose
+                    # The case: the document NAMED note-05 is in the top two for every spelling, above prose
                     # that says "note 5" in passing (a key is asked of the analyzer's fields, never of English text).
                     for q in ("NOTE5", "note5", "note-5", "note05", "note-05"):
                         found = ids(base, q)
