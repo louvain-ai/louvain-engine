@@ -37,6 +37,10 @@ before this layout asks for a rebuild, which `./engine up` makes. `bm25.py` is t
 the index's fields are `bm25_schema.py`, one workspace's index on disk `bm25_store.py`, the fence and `/search`
 `bm25_query.py`, `strategy: "last"` `bm25_last.py` and `/list` `bm25_listing.py`.
 
+Each release publishes it as `ghcr.io/louvain-ai/bm25:<version>` (amd64 and arm64, signed keyless with cosign), so a
+host that runs the engine as a library runs the same index the Compose file builds. Point the engine at it with
+`LOUVAIN_BM25_URL` and hand both the same `LOUVAIN_SIDECAR_TOKEN`.
+
 ## One bearer check, in each service
 
 Every service checks the same bearer (`LOUVAIN_SIDECAR_TOKEN`) through `sidecar_auth.py`. It is one module, shipped in
