@@ -211,7 +211,7 @@ configuration ships as one ([Profiles](docs/configuration.md#profiles)).
 | `packages/engine-core` | The contracts every plugin is written against, and the pure code: no I/O |
 | `packages/engine` | Ingest, the fenced reads, search and the tool server |
 | `packages/cli` | `./engine`'s commands: loads `engine.config.ts` and starts the engine |
-| `packages/plugins` | `reader-documents` (PDF, Word, Excel, PowerPoint, OpenDocument, EPUB, RTF, HTML, CSV, mail), `reader-text` (text, Markdown), `reranker-sidecar` (`BAAI/bge-reranker-v2-m3` on your machine, a 2.3 GB download, best with a GPU), `reranker-cohere` (Cohere's Rerank API), `source-http` (an ingest door, off unless configured) |
+| `packages/plugins` | `reader-documents` (PDF, Word, Excel, PowerPoint, OpenDocument, EPUB, RTF, HTML, CSV, mail), `reader-text` (text, Markdown), `reranker-sidecar` (`BAAI/bge-reranker-v2-m3` on your machine, a 2.3 GB download, best with a GPU), `reranker-cohere` (Cohere's Rerank API), `source-http` (an ingest door, off unless configured), `step-redact` (email, phone and card numbers, and patterns you name, redacted before an item is kept) |
 | `apps/app` | Search and Ask in a browser, at `/app/` |
 | `services` | The embedding sidecar (`Xenova/bge-base-en-v1.5`) and the BM25 keyword sidecar |
 | `examples/` | `sample-corpus` (four invented documents), `agent` (an agent's side of the tools), `an-ingest-source` |
@@ -274,6 +274,16 @@ The engine starts with the two readers, the `folder` and `records` sources, the 
 | [At scale](docs/scale.md) | Load speed, search latency, disk and memory at 10,000 and 100,000 passages, measured |
 | [The app](docs/app.md) | Search and Ask in a browser: turning it on, the model key, what each page does |
 | [Benchmark method](docs/benchmark-method.md) | Louvain's EnterpriseRAG-Bench run, part by part |
+
+## Releases
+
+Every release is on npm: `@louvain/engine-core`, `@louvain/doctext`, `@louvain/embeddings`, `@louvain/netguard`,
+`@louvain/engine`, `@louvain/engine-pg-rebac` and `@louvain/step-redact`, one version for all, and the `louvain-engine`
+launcher. release-please keeps a release pull request from `main`'s conventional commits; merging it tags the release
+and runs `publish.yml`, which builds the tag, packs each package with pnpm and publishes it in dependency order,
+skipping any version already published. npm's trusted publishing authenticates it, with no token: each package names
+this repository, `publish.yml` and the `npm` environment as its trusted publisher, and npm adds a provenance statement
+to every version.
 
 ## Contributing, security, licence and trademarks
 
