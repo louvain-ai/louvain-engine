@@ -4,6 +4,7 @@ import type { Source } from "../ingest/source.js";
 import type { FileReader } from "../readers/contract.js";
 import type { Reranker } from "../search/reranker.js";
 import type { Retriever } from "../search/retriever.js";
+import type { StepPlugin } from "../steps/item-step.js";
 import type { NotReady } from "./kinds.js";
 import type { Surface } from "./surface.js";
 
@@ -18,6 +19,7 @@ export type Contracts = {
   source: Source;
   answerer: Answerer;
   surface: Surface;
+  step: StepPlugin;
 };
 
 /**

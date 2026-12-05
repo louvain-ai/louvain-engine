@@ -6,6 +6,7 @@ import { bounded } from "../bounded.js";
 import { narrow as narrowed, type ReadContext } from "../fence.js";
 import { fenced } from "../fenced.js";
 import { hooksOf } from "../hooks.js";
+import { keywordIndexAbsent } from "../keyword/absent.js";
 import { type Owner, type Scope, scope } from "./core.js";
 import { emptySearch } from "./empty.js";
 import { indexListing } from "./index-listing.js";
@@ -102,13 +103,16 @@ export async function searchSources(
 
 /**
  * The index's listing. A build whose listing reads its index REQUIRES it: where the index cannot answer (down, or older
- * than this engine), the listing is empty rather than a second matcher's, counted and said once with the fix.
+ * than this engine), the listing is empty rather than a second matcher's, counted and said once with the fix. A
+ * deployment with no index configured has chosen that: its listing is empty and said once, never an error.
  */
 async function indexListingOrNone(
   context: ReadContext,
   s: Scope,
   input: SearchInput,
 ): Promise<SourceSearch> {
+  if (keywordIndexAbsent(context))
+    return { ...emptySearch(input, sourceSort(input)), keywordUnavailable: true };
   try {
     return await indexListing(context, s, input);
   } catch (err) {

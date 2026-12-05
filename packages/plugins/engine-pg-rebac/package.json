@@ -1,6 +1,6 @@
 {
   "name": "@louvain/engine-pg-rebac",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "The engine's readable set from pg_rebac: who may read what, as SpiceDB states it.",
   "license": "Apache-2.0",
   "author": "Louvain AI Ltd",

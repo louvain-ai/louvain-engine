@@ -21,6 +21,9 @@ const engine = createEngine({ store, embedder: embedderFor(host), plugins, host,
 - `lookup` is rebacd's address. A reader pg_rebac was never asked about is looked up there once, then read again.
   Without it, such a reader fails closed.
 - `lookupTimeoutMs` bounds that lookup (default 5000).
+- `principalOf` names what a reader reads as in pg_rebac (the reader's own name unless given). Where pg_rebac
+  projects more than one subject type (`subject_type = 'user,key'`), a host names a reader's type here: a reader
+  `key-01K` mapped to `key:01K` reads as SpiceDB's `key:<t>/01K`.
 - `lookupToken` is the bearer token rebacd requires when its `lookup_token_env` names one (pg_rebac 0.3.0). Without
   it such a daemon answers 401, and the read is unavailable.
 

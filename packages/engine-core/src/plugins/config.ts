@@ -15,6 +15,8 @@ export type EngineConfig = {
   readonly reranker?: Plugin<"reranker"> | null;
   /** The ways items come in, each chosen by name for a run; the HTTP door is open only when one here names a token. */
   readonly sources?: readonly Plugin<"source">[];
+  /** What every item's words go through before they are kept, in order: a redactor (`redact()`). None by default. */
+  readonly steps?: readonly Plugin<"step">[];
   /** What the tool server serves (`surface.ts`): `mcp()` by default. */
   readonly surfaces?: readonly Plugin<"surface">[];
   /** One answerer, or `null` for none: the app's Ask then says it has none. */
@@ -59,6 +61,7 @@ const FIELDS = {
   reranker: "reranker",
   sources: "source",
   surfaces: "surface",
+  steps: "step",
   answerer: "answerer",
 } as const satisfies {
   [F in Exclude<keyof EngineConfig, DataField>]-?: keyof Contracts;

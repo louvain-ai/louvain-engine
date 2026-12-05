@@ -45,6 +45,24 @@ export function readerTable(held: readonly Held[]): Readers {
   };
 }
 
+/**
+ * `table`, then a host's own readers for a token the table does not hold: asked on every request, so a reader the host
+ * adds or removes while the server runs is admitted or refused at once. The engine's own token and its named readers
+ * come first, so a host can never take one of their tokens over.
+ */
+export function withHostReaders(
+  table: Readers,
+  readerOf?: (token: string) => string | null,
+): Readers {
+  if (!readerOf) return table;
+  const of = (token: string) => table.of(token) ?? (token === "" ? null : readerOf(token));
+  return {
+    of,
+    fromHeader: (authorization) => of(BEARER.exec(authorization ?? "")?.[1] ?? ""),
+    named: table.named,
+  };
+}
+
 /** Whether a request's Authorization header carries `token` as a bearer, compared as a reader's token is. */
 export const authorized = (authorization: string | undefined, token: string): boolean =>
   readerTable([{ principal: "holder", token }]).fromHeader(authorization) !== null;

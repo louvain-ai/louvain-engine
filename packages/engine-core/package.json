@@ -1,6 +1,6 @@
 {
   "name": "@louvain/engine-core",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "The engine's contracts: the plugin kinds, the host bindings and pure ranking. No I/O.",
   "license": "Apache-2.0",
   "author": "Louvain AI Ltd",

@@ -3,7 +3,8 @@ import { mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "n
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { fileReaderLane, IngestDoorRefused, ingestDoor, openHost, poolOf } from "@louvain/engine";
+import { fileReaderLane, IngestDoorRefused, ingestDoor, poolOf } from "@louvain/engine";
+import { openHost } from "@louvain/engine/open-host";
 import { openEngine } from "../src/engine.js";
 
 /**

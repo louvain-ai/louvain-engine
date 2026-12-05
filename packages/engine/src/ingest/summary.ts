@@ -17,6 +17,13 @@ export type IngestSummary = {
   removalsHeld: string | null;
   /** Keyword entries a withdrawal could not delete; never shown, since every hit is read again from the store. */
   keywordStale: number;
+  /** What each item step counted in the items read, by step and by what (`{ redact: { email: 2 } }`). */
+  steps: Record<string, Record<string, number>>;
+  /**
+   * Every container the collection is filed under once the run is done, by this run or an earlier one, in order: what a
+   * host that states who reads a collection (a permission system) files under it.
+   */
+  containers: string[];
 };
 
 export function emptySummary(collection: string): IngestSummary {
@@ -28,5 +35,7 @@ export function emptySummary(collection: string): IngestSummary {
     keyword: { indexed: 0, unconfigured: 0, missed: 0, skipped: 0 },
     removalsHeld: null,
     keywordStale: 0,
+    steps: {},
+    containers: [],
   };
 }

@@ -3,7 +3,8 @@
  * default) over the engine's plugins, its token in the profile's state. Surfaces that clash stop the start by name. It
  * stops when it is asked to, and closes the engine.
  */
-import { openHost, RouteClash, ServerRefused, startToolServer } from "@louvain/engine";
+import { RouteClash, ServerRefused, startToolServer } from "@louvain/engine";
+import { openHost } from "@louvain/engine/open-host";
 import { PluginRefused } from "@louvain/engine-core";
 import { openEngine } from "./engine.js";
 import { stopOn } from "./stop.js";

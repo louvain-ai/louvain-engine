@@ -22,6 +22,12 @@ export type PgRebacOptions = {
   lookupTimeoutMs?: number;
   /** The bearer token rebacd's `lookup_token_env` names (pg_rebac 0.3.0), sent with every lookup. */
   lookupToken?: string;
+  /**
+   * What a reader reads as in pg_rebac; the reader's own name unless given. Where pg_rebac projects more than one
+   * subject type, a host names a reader's type here: `key-01K` as `key:01K` reads as SpiceDB's `key:<t>/01K`.
+   * The engine's reader names hold no `:` (`sanitizeId`), so a type is named by this, never by the reader.
+   */
+  principalOf?: (reader: string) => string;
 };
 
 /**
@@ -49,8 +55,11 @@ export function pgRebac(sql: Sql, options: PgRebacOptions): ReadableSetResolver 
     ? lookupAt(options.lookup, options.lookupTimeoutMs ?? 5_000, options.lookupToken)
     : null;
   return {
-    readableSet: (principal, orgId) =>
-      readOrAsk(sql, ask, { tenant: options.tenantOf(orgId), principal }),
+    readableSet: (reader, orgId) =>
+      readOrAsk(sql, ask, {
+        tenant: options.tenantOf(orgId),
+        principal: options.principalOf?.(reader) ?? reader,
+      }),
     relations: [READABLE_SET],
     admitted: () => [],
   };

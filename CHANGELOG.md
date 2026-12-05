@@ -7,6 +7,60 @@ tool's output or the configuration; its entry says how.
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-05
+
+### Added
+
+- **`telemetryOf`, `logOf` and `embedderOf`.** `@louvain/engine` exports `telemetryOf(context)`, `logOf(context)` and
+  `embedderOf(context)`: the telemetry, the logger and the embedder the engine was built with
+  (`createEngine({ telemetry, logger, embedder })`), asked of a read's context. Code that runs above the engine reports
+  and embeds through them, so a deployment hands each in once and nothing reaches for a process-wide one. The
+  `Telemetry` and `Tags` types are exported with them.
+- **Steps, and a redactor.** A `step` plugin kind (`steps` in `engine.config.ts`): every item's words go through each
+  configured step, in order, before they are kept. `redact()` (`@louvain/step-redact`) is the first: it replaces email
+  addresses, phone numbers, card numbers (Luhn-checked) and any patterns you name with a replacement
+  (`[redacted:{name}]` by default), and the ingest's summary counts each by name (`IngestSummary.steps`). A step's key
+  is folded into every item's revision, so a changed redactor reads a collection again. The contract is engine-core's
+  `Step` (id, version, fingerprint, config, run); a step plugin starts as a step and its settings (`StepPlugin`), and the
+  engine binds them (`itemStep`, keyed by `stepKey`).
+- **The tool server's address is a setting.** `LOUVAIN_ENGINE_HOST` names the IP address the server listens on, and
+  is still `127.0.0.1` when unset. A container sets `0.0.0.0` so the proxy in front of it can reach the server, with no
+  port forward of its own; a value that is not an IP address refuses the start.
+- **The schema in the package.** `@louvain/engine` carries `db/baseline.sql` in its build, and `engineSchema()` returns
+  it: a host that makes its own databases loads the schema of the engine it runs, with no file fetched from the
+  repository.
+- **`notQuarantined`.** `@louvain/engine` exports `notQuarantined(sql, event)`: the condition a read of a record's
+  event adds so that a held record is read, or left out, as the engine's own reads do.
+- **Vector spaces.** `@louvain/engine` exports `vectorSpaceFor(context, orgId)` and `queryIn(space, text, orgId)`, the
+  space a workspace is searched in and a query embedded in it, with the `VectorSpaces`, `OtherSpace`, `VectorSpace` and
+  `ReadEmbedder` types a build that keeps a second space states it with; and `recordEmbeddingSpace(embedder, sql, orgId)`,
+  which notes the space a workspace's stored vectors are in.
+- **`sanitizeId` and `containerId`.** `@louvain/engine` exports the two functions that spell an id as the engine stores
+  it: `sanitizeId(raw)` for a reader or any id, and `containerId(connector, workspace, name)` for a collection. A host
+  that names a reader, or code that writes rows beside the engine's, uses them so that both agree on every id.
+- **A host's own readers in the tool server.** `startToolServer(engine, state, { readerOf })` takes a function naming
+  the reader a token reads as, asked on every request for a token that is neither the engine's own nor a named
+  reader's. A deployment that issues and revokes keys while it runs serves them through the engine's own server, with
+  its cursors keyed from its token as before, and a revoked key is refused on the next request.
+- **A reader's name in pg_rebac.** `pgRebac(sql, { principalOf })` names what each reader reads as in pg_rebac, the
+  reader's own name unless given. With pg_rebac projecting more than one subject type, a host reads a reader
+  `key-01K` as `key:01K`, SpiceDB's `key:<org>/01K`: the engine's reader names hold no `:`.
+- **Which containers a collection is filed under.** An ingest's summary names them (`containers`): every container
+  the collection holds once the run is done, in order. A host that states who reads a collection files those
+  containers under it without depending on how the engine names a container or which workspace it loaded into.
+
+### Changed
+
+- **`openHost` has its own door.** It is imported from `@louvain/engine/open-host`, and `@louvain/engine` no longer
+  exports it: `import { openHost } from "@louvain/engine/open-host"`. The main door now loads nothing of the engine's
+  own host, so a deployment that binds a host of its own (its own access rules) can import everything else without a
+  resolver that knows none of them ever being loaded. The package exports `.` and `./open-host` and nothing else. This
+  changes an import, so it ships in the next minor version.
+
+- **No keyword index is a choice, not an outage.** With `LOUVAIN_BM25_URL` unset, a search finds by meaning and figures
+  and a listing by words is empty, as before; the engine now says so once, at the server's start or the first search,
+  and no longer logs an error on every listing.
+
 ## [0.3.0] - 2026-12-04
 
 ### Added

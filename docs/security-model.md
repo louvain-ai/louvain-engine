@@ -92,7 +92,7 @@ reader reads the loaded collections its grant names; any other reader reads noth
 
 ## Tokens and the server's admission
 
-- The server listens on `127.0.0.1` only, and speaks plain HTTP.
+- The server listens on `127.0.0.1` unless `LOUVAIN_ENGINE_HOST` names another address, and speaks plain HTTP.
 - Who a request reads or writes as is decided before its body is read:
   - A write route takes the write token and nothing else.
   - A reader's token reads every other route, as that reader.
@@ -117,7 +117,8 @@ reader reads the loaded collections its grant names; any other reader reads noth
 
 ## What an operator must do
 
-- **Keep everything on loopback.** The server, Postgres and the sidecars bind `127.0.0.1`. Any local user and any web
+- **Keep everything on loopback.** The server, Postgres and the sidecars bind `127.0.0.1`. Set `LOUVAIN_ENGINE_HOST`
+  only in a container whose port reaches nothing but your proxy. Any local user and any web
   page can reach a loopback port, so each needs its secret: do not publish their ports. To serve beyond the machine,
   put a TLS proxy in front and set `LOUVAIN_ENGINE_PUBLIC_ORIGIN`, so that sign-in answers at that origin.
 - **Give the sidecars their token.** With `LOUVAIN_SIDECAR_TOKEN` set, each sidecar refuses a request that does not

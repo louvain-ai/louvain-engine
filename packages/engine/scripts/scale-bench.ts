@@ -123,7 +123,7 @@ function searchedAll(engine: Engine, queries: readonly Query[], embedding: "real
 /** One scale, whole: its row, printed as soon as it is measured. */
 async function scale(count: number, server: string, embedUpTo: number) {
   const embedding = count <= embedUpTo ? "real" : "stand-in";
-  await freshDatabase(ROOT, server, `scale_bench_${count}`);
+  await freshDatabase(server, `scale_bench_${count}`);
   const engine = await openBenchEngine(embedding);
   const dir = mkdtempSync(join(tmpdir(), "scale-bench-"));
   try {

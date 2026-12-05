@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Embedder } from "@louvain/embeddings";
 import { EMBEDDING_DIM } from "@louvain/embeddings";
@@ -9,20 +9,21 @@ import {
   createEngine,
   type Engine,
   embedderFor,
+  engineSchema,
   figuresRetriever,
   keywordRetriever,
-  openHost,
   openStore,
   records,
   settingsOf,
   storeSettings,
   vectorRetriever,
 } from "../../src/index.js";
+import { openHost } from "../../src/open-host.js";
 
 /**
  * The stack the benchmark runs on: this install's (`./engine up`), read the way `./engine` reads it: its password and
  * sidecar token from `.engine/`, its ports from the environment or their defaults. Each scale gets a database of its
- * own, made from the baseline schema, so one scale's rows and statistics never reach another's; and so its own
+ * own, made from the engine's schema (`engineSchema`, from the build), so one scale's rows and statistics never reach another's; and so its own
  * workspace, whose keyword index is its own too.
  */
 
@@ -39,8 +40,8 @@ export function useInstall(root: string): { server: string } {
   return { server: `postgres://${ROLE}:${secret(root, "db-password")}@localhost:${pg}/engine` };
 }
 
-/** A database for one scale, from the baseline schema, its URL in `DATABASE_URL`; made again if it is there. */
-export async function freshDatabase(root: string, server: string, name: string): Promise<string> {
+/** A database for one scale, from the engine's schema, its URL in `DATABASE_URL`; made again if it is there. */
+export async function freshDatabase(server: string, name: string): Promise<string> {
   const admin = postgres(server, { max: 1, onnotice: () => {} });
   try {
     await admin.unsafe(`drop database if exists "${name}" with (force)`);
@@ -52,11 +53,7 @@ export async function freshDatabase(root: string, server: string, name: string):
   url.pathname = `/${name}`;
   const loader = postgres(url.href, { max: 1, onnotice: () => {} });
   try {
-    const shipped = join(root, "db", "baseline.sql");
-    const schema = existsSync(shipped)
-      ? shipped
-      : join(root, "scripts", "engine-export", "baseline.sql");
-    await loader.unsafe(readFileSync(schema, "utf8"));
+    await loader.unsafe(engineSchema());
   } finally {
     await loader.end({ timeout: 5 });
   }
