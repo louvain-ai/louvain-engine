@@ -1,6 +1,6 @@
 {
   "name": "@louvain/reader-documents",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "The general file reader for Louvain Engine: PDF, office and OpenDocument formats, EPUB, RTF, HTML, CSV, mail and more, through @louvain/doctext.",
   "license": "Apache-2.0",
   "author": "Louvain AI Ltd",

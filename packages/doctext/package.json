@@ -1,6 +1,6 @@
 {
   "name": "@louvain/doctext",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "Text from a file's bytes, within bounds: PDF, Office, OpenDocument, EPUB, mail, calendars and subtitles.",
   "license": "Apache-2.0",
   "author": "Louvain AI Ltd",
