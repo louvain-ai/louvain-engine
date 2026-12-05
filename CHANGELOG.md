@@ -7,6 +7,15 @@ tool's output or the configuration; its entry says how.
 
 ## [Unreleased]
 
+### Added
+
+- **The keyword index as an image.** Each release publishes `services/keyword-index` as `ghcr.io/louvain-ai/bm25`, at
+  the release's version, for linux/amd64 and linux/arm64, with an SBOM and provenance, signed keyless with cosign. A
+  host that runs the engine from npm no longer builds the sidecar itself to get the keyword leg.
+- **The file readers on npm.** `@louvain/reader-text` (plain text and Markdown) and `@louvain/reader-documents` (PDF,
+  office and OpenDocument formats, EPUB, RTF, HTML, CSV, mail and more, through `@louvain/doctext`) are published with
+  the other libraries, so a host that runs the engine as a library can read files, not only records.
+
 ## [0.4.0] - 2026-12-05
 
 ### Added

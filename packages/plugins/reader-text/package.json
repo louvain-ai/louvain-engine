@@ -1,14 +1,34 @@
 {
   "name": "@louvain/reader-text",
   "version": "0.4.0",
+  "description": "A file reader for Louvain Engine: plain text and Markdown files, read as UTF-8.",
   "license": "Apache-2.0",
-  "private": true,
+  "author": "Louvain AI Ltd",
+  "homepage": "https://github.com/louvain-ai/louvain-engine/tree/main/packages/plugins/reader-text#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/louvain-ai/louvain-engine.git",
+    "directory": "packages/plugins/reader-text"
+  },
+  "bugs": {
+    "url": "https://github.com/louvain-ai/louvain-engine/issues"
+  },
   "type": "module",
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     }
+  },
+  "files": [
+    "dist",
+    "NOTICE"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "publishConfig": {
+    "access": "public"
   },
   "scripts": {
     "build": "node ../../../scripts/clean-dist.mjs && tsc -p tsconfig.json",
