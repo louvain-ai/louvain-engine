@@ -1,6 +1,7 @@
 /**
  * The tool server's start: from the state directory it is handed, the engine's own token and every named reader's;
- * the ingest door its configuration opens; the cursor key from the engine's token; the default org checked; then
+ * the ingest door its configuration opens; the cursor key from the engine's token; the default org and every org it is
+ * asked to serve checked; then
  * `serve()` with the configured surfaces and the engine's reading (its tools, its counts, its answerer), bound per
  * request to the reader a token names, and where everything is said, an absent keyword index among it, once. A token
  * it may not read, or a door set wrong, is a `ServerRefused` in one sentence, never a stack trace.
@@ -13,7 +14,8 @@ import { serverSettings } from "../config/standalone.js";
 import type { Engine } from "../engine.js";
 import { hooksOf } from "../read/hooks.js";
 import { keywordIndexAbsent } from "../read/keyword/absent.js";
-import { workspaceIdOf } from "../store/tenant.js";
+import { missingOrgs, workspaceIdOf } from "../store/tenant.js";
+import type { HostReader } from "./admitted.js";
 import { type IngestDoor, IngestDoorRefused, ingestDoor } from "./ingest-route.js";
 import { type Readers, readersOf, withHostReaders } from "./readers.js";
 import { openReading } from "./reading.js";
@@ -33,9 +35,14 @@ export type ServedEngine = ToolEngine & Pick<Engine, "writes">;
 /**
  * What a host adds to the server. `readerOf` names the reader a token reads as, or null, for a token neither the
  * engine's own nor a named reader's: the host's own readers (keys it issues and revokes at runtime), asked on every
- * request, so a change is in force on the next one with no restart.
+ * request, so a change is in force on the next one with no restart. A reader named alone reads in the default org; a
+ * host that serves many orgs from one database names the org with it (an object of `principal` and `orgId`), so the request reads in
+ * that org and no other. `orgs` are the orgs it serves from the start: each must exist, or the server does not start.
  */
-export type ServerOptions = { readonly readerOf?: (token: string) => string | null };
+export type ServerOptions = {
+  readonly readerOf?: (token: string) => HostReader | null;
+  readonly orgs?: readonly string[];
+};
 
 /** The tool server for this engine, its token kept in `state` (the install's `.engine/`, or a profile's). */
 export async function startToolServer(
@@ -48,8 +55,8 @@ export async function startToolServer(
   const doors = openDoors(engine, state, options);
   // The engine's cursors are sealed under a key its token makes, so a cursor this server issued outlives a restart.
   hooksOf(engine.context).presentation.keyCursorsFrom?.(doors.token);
-  // Fail at start, not at the first call, when the database has no default org.
-  await workspaceIdOf(engine.store.sql);
+  // Fail at start, not at the first call, when the database has no default org or lacks one it is asked to serve.
+  await orgsServed(engine, options.orgs ?? []);
   const publicOrigin = environment("LOUVAIN_ENGINE_PUBLIC_ORIGIN")?.trim() || undefined;
   const { token, readers, door } = doors;
   const surfaces = plugins.list("surface");
@@ -58,6 +65,16 @@ export async function startToolServer(
   sayWhere(port, doors, surfaces);
   keywordIndexAbsent(engine.context);
   return server;
+}
+
+/** The default org and every org in `orgs`, each in the database; else a `ServerRefused` naming those that are not. */
+async function orgsServed(engine: ServedEngine, orgs: readonly string[]): Promise<void> {
+  await workspaceIdOf(engine.store.sql);
+  const missing = await missingOrgs(engine.store.sql, orgs);
+  if (missing.length > 0)
+    throw new ServerRefused(
+      `Louvain Engine did not start. It was asked to serve ${missing.length === 1 ? "an org" : "orgs"} this database does not hold: ${missing.join(", ")}.`,
+    );
 }
 
 function openDoors(engine: ServedEngine, state: string, options: ServerOptions): Doors {

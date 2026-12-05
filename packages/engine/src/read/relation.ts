@@ -52,7 +52,13 @@ function relationOf(resolver: ReadableSetResolver, relation: ReadableRelation): 
   return relation as CheckedRelation;
 }
 
-/** The relation as a subquery yielding its one column, `r`, gated on the settings it reads. */
+/**
+ * The relation as a subquery yielding its one column, `r`. A relation that reads settings has them set by the
+ * statement that joins it, local to its transaction (`set_config(…, true)`), before the function runs: the function's
+ * call is a lateral subquery on the row that set them, so no plan can call it first. Each is then checked in the rows it
+ * yields. A pool shared by many orgs therefore reads each reader's relation under its own settings, whatever a
+ * session held before.
+ */
 export function relationRows(sql: Queryable, relation: CheckedRelation): PendingQuery<Row[]> {
   // Each argument is its own parameter, typed by the function's declaration; an object goes as JSON.
   const args = relation.args.map((a) =>
@@ -61,12 +67,23 @@ export function relationRows(sql: Queryable, relation: CheckedRelation): Pending
       : sql`${sql.json(a)}`,
   );
   const list = args.length === 0 ? sql`` : args.reduce((all, a) => sql`${all}, ${a}`);
-  const gates = Object.entries(relation.settings ?? {}).map(
-    ([name, value]) => sql`current_setting(${name}, true) = ${value}`,
+  const settings = Object.entries(relation.settings ?? {});
+  // Its text as recorded (`test/db/sql`), the trailing space with it.
+  if (settings.length === 0) return sql`select r from ${sql(relation.fn)}(${list}) r `;
+  const set = settings.map(
+    ([name, value], i) => sql`set_config(${name}, ${value}, true) as ${sql(`s${i}`)}`,
   );
-  const held =
-    gates.length === 0 ? sql`` : sql`where ${gates.reduce((all, g) => sql`${all} and ${g}`)}`;
-  return sql`select r from ${sql(relation.fn)}(${list}) r ${held}`;
+  const held = settings.map(
+    ([name, value], i) =>
+      sql`held.${sql(`s${i}`)} = ${value} and current_setting(${name}, true) = ${value}`,
+  );
+  // `offset 0` keeps the call a subquery of its own, never pulled up beside the row that sets its settings.
+  return sql`
+    select x.r from (select ${set.reduce((all, s) => sql`${all}, ${s}`)}) held
+    cross join lateral (
+      select r from ${sql(relation.fn)}(${list}) r where ${held.reduce((all, h) => sql`${all} and ${h}`)}
+      offset 0
+    ) x`;
 }
 
 /**

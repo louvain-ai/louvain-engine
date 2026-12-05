@@ -36,6 +36,8 @@ export type IngestOptions = {
   removeMany: boolean;
   /** The readers files are read by (the configuration's), or null for a run that reads no file. */
   lane: FileReaderLane | null;
+  /** The org the items load into: one the database holds (`createOrg`), or absent for the default org. */
+  orgId?: string;
   onItem?: (o: ItemOutcome) => void;
   now?: () => Date;
 };
@@ -48,7 +50,7 @@ export async function ingestFrom(
   const named = CollectionNameSchema.safeParse(source.collection);
   if (!named.success)
     throw new IngestRefused(`"${source.collection}": ${named.error.issues[0]?.message}`);
-  const state = await openLoadState(writes);
+  const state = await openLoadState(writes, options.orgId);
   const collection: Collection = { orgId: state.orgId, name: named.data };
   const claim = {
     source: options.source,

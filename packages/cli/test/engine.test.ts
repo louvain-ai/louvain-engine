@@ -127,7 +127,9 @@ test("a configuration naming two rerankers is refused", async () => {
 
 const READ = "r".repeat(40);
 /** The readers a door's token is checked against: one, holding `token`. */
-const readerOf = (token: string) => ({ of: (t: string) => (t === token ? "engine-reader" : null) });
+const readerOf = (token: string) => ({
+  of: (t: string) => (t === token ? { principal: "engine-reader" } : null),
+});
 /** The shipped file with its sources' lines uncommented, as its comment tells a person to. */
 const withDoor = shipped
   .replace(/^\/\/ (import \{ (?:folder, records|http) \})/gm, "$1")

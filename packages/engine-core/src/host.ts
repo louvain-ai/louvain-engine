@@ -12,7 +12,7 @@ export type ReadableRelation = {
   readonly fn: string;
   /** Bound as parameters of the function's declared types, never spliced; an object is a `jsonb` one. */
   readonly args: readonly (string | readonly string[] | Readonly<Record<string, string>>)[];
-  /** Session settings the function reads, each required by the query that joins it, and never set by the engine. */
+  /** Settings the function reads: the engine sets each where it joins the relation, and checks it there. */
   readonly settings?: Readonly<Record<string, string>>;
 };
 

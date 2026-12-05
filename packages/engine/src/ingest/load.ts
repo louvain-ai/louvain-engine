@@ -1,13 +1,14 @@
 /**
- * The loader's org and the default reader's projection: the first time a container is seen, it is added to the
+ * The loader's org (the one an ingest names, else the default org) and the default reader's projection: the first time a container is seen, it is added to the
  * projection, since the read path fences by it. Nothing here decides who may read: a
  * revision carries no grant. Every ingest source accepts through `acceptInto`, so there is one way in.
  */
 import { DEFAULT_READER } from "@louvain/engine-core";
 import { sanitizeId } from "../store/ids.js";
 import { addReadable } from "../store/readable-rows.js";
-import { workspaceIdOf } from "../store/tenant.js";
+import { missingOrgs, workspaceIdOf } from "../store/tenant.js";
 import { acceptOpen, type OpenAcceptResult } from "./accept.js";
+import { IngestRefused } from "./ownership.js";
 import type { Revision } from "./revision.js";
 import type { Writes } from "./writes.js";
 
@@ -18,9 +19,12 @@ import type { Writes } from "./writes.js";
  */
 export type LoadState = Writes & { orgId: string; principal: string; known: Set<string> };
 
-export async function openLoadState(writes: Writes): Promise<LoadState> {
+/** The load's state in `named` (absent: the default org); an org the database does not hold is refused first. */
+export async function openLoadState(writes: Writes, named?: string): Promise<LoadState> {
   const { sql } = writes;
-  const orgId = await workspaceIdOf(sql);
+  if (named !== undefined && (await missingOrgs(sql, [named])).length > 0)
+    throw new IngestRefused(`there is no org ${JSON.stringify(named)} to load into`);
+  const orgId = named ?? (await workspaceIdOf(sql));
   const principal = sanitizeId(DEFAULT_READER);
   const known = new Set(
     (

@@ -1,4 +1,5 @@
 import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import type { Admitted } from "./admitted.js";
 
 /**
  * A browser signs in once, with a reader's token: posted once, matched in constant time (`readers.ts`), exchanged for
@@ -36,7 +37,11 @@ function doorOf(token: string, door: Door) {
 type Doors = ReturnType<typeof doorOf>;
 
 /** The live sign-in a request carries: its signature holds, it has not expired, and it was not signed out. */
-function liveSignIn(d: Doors, live: ReadonlyMap<string, string>, headers: Headers): string | null {
+function liveSignIn(
+  d: Doors,
+  live: ReadonlyMap<string, Admitted>,
+  headers: Headers,
+): string | null {
   const cookie = headers
     .get("cookie")
     ?.split(";")
@@ -56,8 +61,8 @@ export type BrowserSessions = ReturnType<typeof browserSessions>;
 
 export function browserSessions(token: string, door: Door) {
   const d = doorOf(token, door);
-  // Each live sign-in's id, and the reader it reads as.
-  const live = new Map<string, string>();
+  // Each live sign-in's id, and the reader it reads as, in its org.
+  const live = new Map<string, Admitted>();
   const of = (headers: Headers) => liveSignIn(d, live, headers);
   const nameOf = (id: string) =>
     `browser ${createHash("sha256").update(id).digest("base64url").slice(0, 16)}`;
@@ -68,16 +73,16 @@ export function browserSessions(token: string, door: Door) {
     sameOrigin: (headers: Headers) =>
       headers.get("sec-fetch-site") === "same-origin" || d.origins.has(headers.get("origin") ?? ""),
     /** Who a live sign-in reads as: a name derived from it, never the cookie, and its reader; or null for none. */
-    reader(headers: Headers): { name: string; principal: string } | null {
+    reader(headers: Headers): ({ name: string } & Admitted) | null {
       const id = of(headers);
       if (id === null) return null;
-      const principal = live.get(id);
-      return principal === undefined ? null : { name: nameOf(id), principal };
+      const admitted = live.get(id);
+      return admitted === undefined ? null : { name: nameOf(id), ...admitted };
     },
-    /** A new sign-in, reading as `principal`: the cookie that carries it. */
-    signIn(principal: string, now = Date.now()): string {
+    /** A new sign-in, reading as `admitted` (a reader, in its org): the cookie that carries it. */
+    signIn(admitted: Admitted, now = Date.now()): string {
       const id = randomBytes(16).toString("base64url");
-      live.set(id, principal);
+      live.set(id, admitted);
       const body = `${Math.floor(now / 1000)}.${id}`;
       return `${d.name}=${body}.${sign(d.key, body)}; Max-Age=${LIFETIME_S}; ${d.attributes}`;
     },

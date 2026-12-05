@@ -20,9 +20,9 @@ test("a token the server holds reads as its reader; the host is asked only for t
     asked.push(token);
     return token === "key-token" ? "key-01" : null;
   });
-  assert.equal(readers.fromHeader(`Bearer ${OWN}`), DEFAULT_READER);
-  assert.equal(readers.fromHeader(`Bearer ${"a".repeat(40)}`), "alice");
-  assert.equal(readers.fromHeader("Bearer key-token"), "key-01");
+  assert.deepEqual(readers.fromHeader(`Bearer ${OWN}`), { principal: DEFAULT_READER });
+  assert.deepEqual(readers.fromHeader(`Bearer ${"a".repeat(40)}`), { principal: "alice" });
+  assert.deepEqual(readers.fromHeader("Bearer key-token"), { principal: "key-01" });
   assert.equal(readers.fromHeader("Bearer nobody"), null);
   assert.equal(readers.fromHeader(undefined), null);
   assert.deepEqual(asked, ["key-token", "nobody"]);
@@ -32,16 +32,34 @@ test("a token the server holds reads as its reader; the host is asked only for t
 test("the host's answer is asked on every request, so a reader it revokes is refused on the next", () => {
   const live = new Set(["key-token"]);
   const readers = withHostReaders(table, (token) => (live.has(token) ? "key-01" : null));
-  assert.equal(readers.of("key-token"), "key-01");
+  assert.deepEqual(readers.of("key-token"), { principal: "key-01" });
   live.delete("key-token");
   assert.equal(readers.of("key-token"), null);
 });
 
 test("a host cannot take over the engine's own token", () => {
   const readers = withHostReaders(table, () => "someone-else");
-  assert.equal(readers.of(OWN), DEFAULT_READER);
+  assert.deepEqual(readers.of(OWN), { principal: DEFAULT_READER });
 });
 
 test("with no host readers the server's table is the answer, unchanged", () => {
   assert.equal(withHostReaders(table), table);
+});
+
+test("a host names the org its reader reads in; a reader named alone reads in the default org", () => {
+  const org = "0b7e3c51-9d2a-4f60-8e14-5a6c2d9f3b70";
+  const readers = withHostReaders(table, (token) =>
+    token === "tenant-key"
+      ? { principal: "key-02", orgId: org }
+      : token === "key-token"
+        ? "key-01"
+        : null,
+  );
+  assert.deepEqual(readers.of("tenant-key"), { principal: "key-02", orgId: org });
+  assert.deepEqual(readers.of("key-token"), { principal: "key-01" });
+  assert.deepEqual(
+    readers.of(OWN),
+    { principal: DEFAULT_READER },
+    "the engine's own token stays in the default org",
+  );
 });

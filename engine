@@ -16,6 +16,7 @@ cd "$ROOT"
 #   ingest    cmd_ingest    load a folder, a JSON Lines file of records, or a configured source (the loader entry)
 #   search    cmd_search    one search, printed (the search entry)
 #   reader    cmd_reader    a reader's token, made, removed or listed with its grant (the reader entry)
+#   org       cmd_org       an org, made, removed with everything loaded into it, or listed (the org entry)
 #   reindex   cmd_reindex   rebuild the keyword index (the reindex entry), after a shipped schema upgrade if any
 #   status    cmd_status    what runs, on which ports, how many documents are loaded
 #   app       cmd_app       open the app in a browser, or print its address
@@ -45,6 +46,7 @@ SERVER_ENTRY="packages/cli/src/serve.ts"     # the tool server: /mcp on LOUVAIN_
 LOADER_ENTRY="packages/cli/src/ingest.ts"    # ingest: <source> and its request's fields as flags
 SEARCH_ENTRY="packages/cli/src/search.ts"    # one louvain_search_sources call, printed
 READER_ENTRY="packages/cli/src/reader.ts"    # a reader's token: reader add <name>, remove <name>, list
+ORG_ENTRY="packages/cli/src/org.ts"          # an org: org add <slug>, remove <slug>, list
 REINDEX_ENTRY="packages/cli/src/reindex.ts"  # the keyword index rebuilt from the records loaded
 UPGRADES="db/upgrades"                                 # what reindex applies to a database the release before made
 RERANK_ENTRY="packages/cli/src/reranker.ts"  # which reranker engine.config.ts runs: <plugin> <model>, or none
@@ -95,7 +97,7 @@ cmd_up() {
 
 # The entry checks its own arguments and says its usage: a source engine.config.ts names, its fields as flags.
 cmd_ingest() {
-  [ "$#" -ge 1 ] || die "usage: ./engine ingest <source> [--<field> <value> …] [--keep] [--yes] [--take-over] [--files <folder>]; ./engine ingest <source> --help lists its fields"
+  [ "$#" -ge 1 ] || die "usage: ./engine ingest <source> [--<field> <value> …] [--keep] [--yes] [--take-over] [--files <folder>] [--org <slug>]; ./engine ingest <source> --help lists its fields"
   need "$LOADER_ENTRY"
   ready_for_entry
   run_ts "$LOADER_ENTRY" "$@"
@@ -103,7 +105,7 @@ cmd_ingest() {
 
 # One search, the way the tool prints it.
 cmd_search() {
-  [ "$#" -ge 1 ] || die "usage: ./engine search [--full-ids] [--question \"<question>\"] \"<words>\""
+  [ "$#" -ge 1 ] || die "usage: ./engine search [--full-ids] [--question \"<question>\"] [--org <slug>] \"<words>\""
   need "$SEARCH_ENTRY"
   ready_for_entry
   run_ts "$SEARCH_ENTRY" "$@"
@@ -118,6 +120,16 @@ cmd_reader() {
   state_dir
   run_ts "$READER_ENTRY" "$@"
   [ "$1" = list ] || restart_for_readers
+}
+
+# An org: one database holds many, each read alone. `--org <slug>` on ingest and search names the one a command works
+# in; with none it works in `default`, which the schema makes and nothing removes. Removing one deletes everything
+# loaded into it.
+cmd_org() {
+  [ "$#" -ge 1 ] || die "usage: ./engine org add <slug> | remove <slug> | list"
+  need "$ORG_ENTRY"
+  ready_for_entry
+  run_ts "$ORG_ENTRY" "$@"
 }
 
 # The upgrade and the keyword index: a database the release before made is upgraded in place, then the keyword index is
@@ -235,17 +247,22 @@ Usage: ./engine <command>
                            loaded, gone ones removed (--keep removes nothing; --collection names it, else the folder's
                            name; --yes removes past the limit; --take-over feeds it from another folder). records loads
                            a JSON Lines file, one item a line (- reads standard input; --files <folder> is where the
-                           files its items name may be read).
+                           files its items name may be read). --org <slug> loads into that org.
                            ./engine ingest folder --folder examples/sample-corpus
                            ./engine ingest records --records tickets.jsonl
   search "<words>"         Print the matching documents, best first (--full-ids prints whole ids;
-                           --question "<question>" also searches the question the words were chosen for).
+                           --question "<question>" also searches the question the words were chosen for; --org
+                           <slug> searches that org).
                            ./engine search "When does the lease renew?"
   reader add <name>        Make a reader its own token, in .engine/readers/<name>; it reads the collections
   reader remove <name>     engine.config.ts grants it (grants: { <name>: ["<collection>"] }) and nothing else.
   reader list              remove deletes the token; list shows each reader, its token file and what it reads. A
                            running tool server is started again to take the change.
                            ./engine reader add alice
+  org add <slug>           Make an org: one database holds many, each read alone, and --org <slug> on ingest and
+  org remove <slug>        search works in it (default when none is named). remove deletes the org and everything
+  org list                 loaded into it; list names each org.
+                           ./engine org add acme
   reindex                  Rebuild the keyword index from the documents loaded, keeping them; when a release ships a
                            schema upgrade, apply it in place first. Run once after an upgrade that asks for it.
                            ./engine reindex
@@ -1303,6 +1320,7 @@ case "${1:-help}" in
   ingest) shift; cmd_ingest "$@" ;;
   search) shift; cmd_search "$@" ;;
   reader) shift; cmd_reader "$@" ;;
+  org) shift; cmd_org "$@" ;;
   reindex) shift; cmd_reindex "$@" ;;
   status) shift; cmd_status "$@" ;;
   app) shift; cmd_app "$@" ;;

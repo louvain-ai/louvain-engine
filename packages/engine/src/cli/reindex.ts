@@ -19,12 +19,14 @@ export class NoKeywordIndex extends Error {
   }
 }
 
+/** The keyword entries of `named`'s records (absent: the default org's) written again; other orgs' are left alone. */
 export async function reindexKeywords(
   writes: Writes,
+  named?: string,
 ): Promise<{ indexed: number; missed: string[] }> {
   if (!writeHooksOf(writes).keyword.endpoint.configured()) throw new NoKeywordIndex();
   const { sql } = writes;
-  const orgId = await workspaceIdOf(sql);
+  const orgId = named ?? (await workspaceIdOf(sql));
   await sql`update event_log set keyword_indexed_at = null where org_id = ${orgId}`;
   const records = await sql<
     { id: string }[]

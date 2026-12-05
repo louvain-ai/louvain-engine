@@ -76,9 +76,11 @@ the counts the app's status shows.
   the read (SQLSTATE `LVF01`) rather than reading nothing or everything. A set unused for a day is deleted.
 - **It fails closed.** An empty set, an unknown reader or a malformed org id reads nothing. A permission store that
   cannot answer is an error, never an empty set.
-- **This build's host serves one org.** The default reader's set is every collection loaded, answered as the relation
-  `readable_set(org, reader)` over the rows the loader writes, and a named reader's is the loaded collections its grant
-  names, as a list (`packages/engine/src/host/standalone.ts`).
+- **This build's host answers within the org a read is in.** The default reader's set is every collection loaded into
+  that org, answered as the relation `readable_set(org, reader)` over the rows the loader writes, and a named reader's
+  is the loaded collections its grant names, as a list (`packages/engine/src/host/standalone.ts`). The command line and
+  named readers read in the default org; a host that serves many orgs names one per request (Many orgs in one
+  database, below).
 
 The engine's database tests read as two readers through the real server, and as readers of part of the corpus: a
 hidden collection is never listed, counted or searched, a hidden document never opened, and an identifier only a hidden
@@ -105,7 +107,7 @@ binds a host whose `readableSet` answers them, in code; a configuration cannot n
 type ReadableRelation = {
   fn: string; // a set-returning function the resolver registered in `relations`
   args: readonly (string | readonly string[] | Readonly<Record<string, string>>)[]; // bound, never spliced
-  settings?: Readonly<Record<string, string>>; // session settings it reads, checked in the statement
+  settings?: Readonly<Record<string, string>>; // settings it reads: set in the statement, and checked there
 };
 type ReadableSetResolver = {
   readableSet(reader: string, orgId: string): Promise<ReadableRelation | readonly string[]>;
@@ -116,13 +118,16 @@ type ReadableSetResolver = {
 
 The function's name is the one piece of SQL a host hands the engine. It is written into a statement only when the
 resolver registered it in code and it is an identifier; anything else is refused before a statement is sent. Its
-arguments are parameters. A setting it names is never set by the engine: the statement requires
-`current_setting(name) = value`, so a session that does not hold it reads nothing.
+arguments are parameters. A setting it names is set by the statement that joins it, with `set_config(name, value, true)`
+(local to that statement's transaction), before the function runs: the call is a lateral subquery on the row that set
+it, so no plan can run the function first. Every row the function yields is then checked against
+`current_setting(name) = value`. One pool serves every reader whatever its settings, and a value a session held
+before is never what a read is answered by.
 
 One host ships with the engine: `@louvain/engine-pg-rebac` reads the set from
-[pg_rebac](https://github.com/louvain-ai/pg_rebac), SpiceDB's answer projected into Postgres. On a pool whose sessions
-hold the org's `rebac.tenant` (a startup parameter) it answers with `rebac.readable_set(reader)`, which pg_rebac writes
-to be inlined as a semi-join; on any other pool, with the list. It keeps its three answers apart: a set, a reader never
+[pg_rebac](https://github.com/louvain-ai/pg_rebac), SpiceDB's answer projected into Postgres. It answers with
+`rebac.readable_set(reader)` and the org's `rebac.tenant` as its setting, on any pool: the statement sets it
+itself. It keeps its three answers apart: a set, a reader never
 asked or whose set is too old to trust (looked up once through rebacd), and unavailable, which fails the read and is
 never an empty set
 ([`packages/plugins/engine-pg-rebac`](https://github.com/louvain-ai/louvain-engine/blob/main/packages/plugins/engine-pg-rebac/README.md); the runnable example is
@@ -132,6 +137,31 @@ owned by a queue hands the queue's work to the engine it builds as a write hook 
 its writes commit plainly. The embedder an entry makes for its host (`embedderFor(host)`) is a part of the engine it
 builds, and the engine carries it on its context and its writes: a read or a write that embeds asks the engine's own
 (`embedderOf`), and nothing binds one per process.
+
+### Many orgs in one database
+
+The schema creates one org, `default`, and a single-org install never names another: the tool server, a search,
+the counts, an ingest and a keyword rebuild all read and write in it when no org is named. A host that serves many
+workspaces from one database names the org itself, and the engine never decides which org a request belongs to:
+
+- **Make and remove an org.** `createOrg(sql, slug)` from `@louvain/engine` returns the new org's id; a taken or
+  malformed slug is an `OrgRefused`, and nothing is written. `deleteOrg(engine.writes, orgId)` removes the org's
+  entries from the keyword index, then its row; every org-keyed table cascades from `org`
+  (`packages/engine/src/ingest/orgs.ts`; the engine's database tests walk the catalog to hold that, so a table added
+  later is not missed). The
+  default org is never deleted.
+- **Name the org per request.** `startToolServer(engine, state, { readerOf })`: `readerOf(token)` answers
+  an object of `principal` and `orgId`, and that request reads in that org alone. A reader named alone (a string), the engine's own
+  token and its named readers read in the default org. `openReading(engine)(reader, orgId)`,
+  `openTools(engine)(reader, orgId)` and `openSearch(engine, orgId)` take the org the same way.
+- **Name the org per ingest.** `ingestFrom(writes, source, { …, orgId })` loads into that org; an org the database does
+  not hold is refused before anything is written. `reindexKeywords(writes, orgId)` rebuilds that org's keyword entries
+  and leaves the others alone.
+- **Check the orgs at start.** `startToolServer(engine, state, { orgs })` refuses to start when an org it is asked to
+  serve is not in the database, naming it.
+
+A reader in one org reads nothing of another's: no record, count, collection name or page, and an id from the other
+org answers exactly as one that is no document's; the engine's database tests read two orgs to hold each of these.
 
 ### Retrievers
 

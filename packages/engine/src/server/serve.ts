@@ -111,8 +111,8 @@ export function canonicalPath(url: string | undefined): string | null {
 
 /** Each reader's reading, its tool calls bounded by the deadline (`withinDeadline`). */
 function deadlined(reading: ReadingFor, ms: number): ReadingFor {
-  return (principal) => {
-    const read = reading(principal);
+  return (principal, orgId) => {
+    const read = reading(principal, orgId);
     return { ...read, tool: withinDeadline(read.tool, ms) };
   };
 }
