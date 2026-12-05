@@ -42,9 +42,20 @@ function presentation(item: ContentItem, kind: ItemKind): object {
 /** The folder inside the collection an item sits in; `.` is the collection's top. */
 export const containerOf = (item: ContentItem): string => item.container ?? ".";
 
-/** The source's own revision, else a hash of everything the stored revision says, so any change is a new one. */
-export function revisionOf(item: ContentItem, text: string): string {
-  if (item.revision) return item.revision;
+/**
+ * The source's own revision, else a hash of everything the stored revision says, so any change is a new one; with item
+ * steps, folded with their keys, so a changed step is a new revision of every item it read.
+ */
+export function revisionOf(item: ContentItem, text: string, steps: readonly string[] = []): string {
+  const own = item.revision ?? ownRevision(item, text);
+  if (steps.length === 0) return own;
+  return createHash("sha256")
+    .update(JSON.stringify([own, steps]))
+    .digest("hex")
+    .slice(0, 32);
+}
+
+function ownRevision(item: ContentItem, text: string): string {
   const { key: _key, text: _text, file: _file, revision: _revision, ...said } = item;
   return createHash("sha256")
     .update(JSON.stringify([text, containerOf(item), Object.entries(said).sort()]))

@@ -17,12 +17,20 @@ export const fileReadLimits = readOnFirstUse(
   { maxBytes: true, maxChars: true, deadlineMs: true },
 );
 
-/** The tool server's port (a whole number from 1 to 65535), and how long a tool call's reply may take (its engine's). */
-export function serverSettings(settings: Settings): { port: number; toolDeadlineMs: number } {
+/**
+ * The tool server's address (loopback unless `LOUVAIN_ENGINE_HOST` names another) and port (a whole number from 1 to
+ * 65535), and how long a tool call's reply may take (its engine's).
+ */
+export function serverSettings(settings: Settings): {
+  host: string;
+  port: number;
+  toolDeadlineMs: number;
+} {
   const port = environment("LOUVAIN_ENGINE_PORT");
   if (!Number.isInteger(port) || port > 65_535)
     throw new Error(
       `LOUVAIN_ENGINE_PORT must be a port number from 1 to 65535, got "${process.env.LOUVAIN_ENGINE_PORT}"`,
     );
-  return { port, toolDeadlineMs: settings.server.toolDeadlineMs };
+  const host = environment("LOUVAIN_ENGINE_HOST");
+  return { host, port, toolDeadlineMs: settings.server.toolDeadlineMs };
 }

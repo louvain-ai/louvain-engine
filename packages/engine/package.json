@@ -1,6 +1,6 @@
 {
   "name": "@louvain/engine",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Permission-aware hybrid search over documents in Postgres, served to AI agents over MCP.",
   "license": "Apache-2.0",
   "author": "Louvain AI Ltd",
@@ -18,6 +18,10 @@
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./open-host": {
+      "types": "./dist/open-host.d.ts",
+      "default": "./dist/open-host.js"
     }
   },
   "files": [
@@ -31,7 +35,7 @@
     "access": "public"
   },
   "scripts": {
-    "build": "node ../../scripts/clean-dist.mjs && tsc -p tsconfig.json && node scripts/copy-runtime-assets.mjs && node scripts/source-hash.mjs --write",
+    "build": "node ../../scripts/clean-dist.mjs && tsc -p tsconfig.json && node scripts/copy-runtime-assets.mjs && node scripts/copy-schema.mjs && node scripts/source-hash.mjs --write",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json",
     "dev": "node scripts/dev-watch.mjs",
     "test": "node ../../scripts/run-tests.mjs --test-concurrency=4 -- test/*.test.ts",

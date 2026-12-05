@@ -10,6 +10,7 @@ import { checkItem } from "./check-item.js";
 import { heldOf, heldTexts } from "./holdings.js";
 import type { Collection } from "./holdings-types.js";
 import { finish, indexTaken, take } from "./item.js";
+import { collectionOf } from "./item-feed.js";
 import { removeItem } from "./item-retire.js";
 import { type LoadState, openLoadState } from "./load.js";
 import { Moves } from "./moves.js";
@@ -60,11 +61,16 @@ export async function ingestFrom(
     const run = await startRun({ state, collection, source, options, hold });
     for await (const batch of batches(source.items())) await takeBatch(run, batch);
     if (run.listed) run.summary.removalsHeld = await settleListing(run, options.removeMany);
+    run.summary.containers = containersOf(state, collection.name);
     return run.summary;
   } finally {
     await hold.release();
   }
 }
+
+/** The collection's containers, from the projection the load keeps: every container it has seen, this run's too. */
+const containersOf = (state: LoadState, collection: string): string[] =>
+  [...state.known].filter((container) => collectionOf(container) === collection).sort();
 
 type Start = {
   state: LoadState;

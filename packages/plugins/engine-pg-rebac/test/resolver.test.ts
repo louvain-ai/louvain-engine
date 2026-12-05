@@ -260,3 +260,30 @@ test("a pool whose sessions hold another tenant is answered with the list, read 
   ]);
   assert.deepEqual(said[0]?.values, [`t-${ORG}`]);
 });
+
+test("a reader reads as the principal principalOf names, in its relation, its list and its lookup", async () => {
+  lookups = [];
+  status = 200;
+  const principalOf = (reader: string) => reader.replace(/^key-/, "key:");
+  const session = pool([{ code: "RB404" }, { breadth: 1, set: [] }], `t-${ORG}`);
+  const relation = await pgRebac(session.sql, { tenantOf, lookup: url, principalOf }).readableSet(
+    "key-01K",
+    ORG,
+  );
+  assert.deepEqual("args" in relation && relation.args, ["key:01K"]);
+  assert.deepEqual(lookups, [{ tenant: `t-${ORG}`, principal: "key:01K" }]);
+  const listed = pool([{ breadth: 1, set: ["ingest/handbook/a"] }]);
+  await pgRebac(listed.sql, { tenantOf, principalOf }).readableSet("key-01K", ORG);
+  assert.ok(
+    listed.said.some((s) => s.values.includes("key:01K")),
+    "the list is read as the key",
+  );
+  assert.deepEqual(
+    await pgRebac(pool([{ breadth: 0, set: [] }], `t-${ORG}`).sql, { tenantOf }).readableSet(
+      "key-01K",
+      ORG,
+    ),
+    [],
+    "without principalOf, a reader is its own name",
+  );
+});

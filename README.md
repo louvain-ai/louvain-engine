@@ -140,10 +140,10 @@ One engine, built from parts you can swap:
 
 - **One file says what runs.** `engine.config.ts` names the plugins and their settings; a field left out keeps its
   default, and no file at all runs the defaults.
-- **Plugins are plain functions.** `documents()`, `text()`, `mcp()`: each a function that `definePlugin` makes. Six
-  kinds: file readers (`documents`, `text`), sources (`folder`, `records`, `http`), retrievers (`vector`,
-  `keyword`, `figures`), a reranker (`sidecar` on your machine, or `cohere`), an answerer (`agent`, `scripted`) and
-  surfaces (`mcp`, `app`).
+- **Plugins are plain functions.** `documents()`, `text()`, `mcp()`: each a function that `definePlugin` makes. Seven
+  kinds: file readers (`documents`, `text`), sources (`folder`, `records`, `http`), steps every item's words go
+  through before they are kept (`redact`), retrievers (`vector`, `keyword`, `figures`), a reranker (`sidecar` on your
+  machine, or `cohere`), an answerer (`agent`, `scripted`) and surfaces (`mcp`, `app`).
 - **Profiles.** A configuration of its own, with its own corpus and index: `default` is what `./engine up` starts,
   and `erb` records the configuration Louvain's own build was scored with on EnterpriseRAG-Bench, and runs it from
   this repository ([Benchmark method](docs/benchmark-method.md) lists what differs). `./engine profile set <name>` switches.

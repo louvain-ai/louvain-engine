@@ -1,3 +1,4 @@
+import type { ItemStep } from "@louvain/engine-core";
 import type { Sql, TransactionSql } from "postgres";
 import type { Logged, Told } from "../host/given.js";
 import { hooksOf, type ReadHooks } from "../read/hooks.js";
@@ -19,6 +20,12 @@ type WriteHooks = {
   readonly work?: WorkHooks;
 };
 
+/**
+ * What every item's words go through before they are kept (`item-steps.ts`): the configuration's `steps`, which the
+ * engine puts here itself (`createEngine`). Not a hook a build passes: a step is a plugin the configuration names.
+ */
+type Stepped = { readonly itemSteps?: readonly ItemStep[] };
+
 /** What a build adds to the open engine: what its reads ask and what only its writes ask. The open build passes none. */
 export type EngineHooks = ReadHooks & WriteHooks;
 
@@ -27,7 +34,10 @@ export type EngineHooks = ReadHooks & WriteHooks;
  * as the engine holds them (`Engine.writes`). The hooks are a required member, so a write is never handed a bare pool:
  * one handed none would write the open build's passages without a word.
  */
-export type Writes = { readonly sql: Sql; readonly hooks: EngineHooks & Embedded & Told & Logged };
+export type Writes = {
+  readonly sql: Sql;
+  readonly hooks: EngineHooks & Embedded & Told & Logged & Stepped;
+};
 
 /**
  * One batch's writes, committed once: every statement runs in `trx`, and every transaction a write opens is a

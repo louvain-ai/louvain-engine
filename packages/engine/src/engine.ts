@@ -1,5 +1,5 @@
 import type { Embedder } from "@louvain/embeddings";
-import type { Host, PluginRegistry } from "@louvain/engine-core";
+import { type Host, type ItemStep, itemStep, type PluginRegistry } from "@louvain/engine-core";
 import type { Settings } from "./config/settings.js";
 import type { EngineHooks, Writes } from "./ingest/writes.js";
 import { errorsToLog } from "./observability/errors-to-log.js";
@@ -56,6 +56,16 @@ const readHooksOf = ({
   ...read
 }: EngineHooks): ReadHooks => read;
 
+/**
+ * The configuration's item steps, each bound to its settings here (`itemStep`, which keys it), on the writes only where
+ * it names any, so an engine without steps writes as before.
+ */
+function stepsOf(plugins: PluginRegistry, logger: Logger): { itemSteps?: readonly ItemStep[] } {
+  const log = (message: string) => logger.info(message);
+  const steps = plugins.list("step").map(({ plugin }) => itemStep(plugin.step, plugin.config, log));
+  return steps.length > 0 ? { itemSteps: steps } : {};
+}
+
 export function createEngine(parts: EngineParts): Engine {
   const logger = parts.logger ?? openLogger();
   // A deployment's sink, or its errors to this engine's log (`errorsToLog`): never nowhere.
@@ -78,7 +88,14 @@ export function createEngine(parts: EngineParts): Engine {
     }),
     writes: {
       sql: parts.store.sql,
-      hooks: { ...parts.hooks, keyword, embedder: parts.embedder, telemetry, logger },
+      hooks: {
+        ...parts.hooks,
+        keyword,
+        embedder: parts.embedder,
+        telemetry,
+        logger,
+        ...stepsOf(parts.plugins, logger),
+      },
     },
     close: async () => {
       try {

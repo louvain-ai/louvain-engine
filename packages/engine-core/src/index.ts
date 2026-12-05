@@ -30,3 +30,5 @@ export * from "./search/fuse.js";
 export * from "./search/reranker.js";
 export * from "./search/retriever.js";
 export * from "./search/scope.js";
+export * from "./steps/item-step.js";
+export * from "./steps/step.js";

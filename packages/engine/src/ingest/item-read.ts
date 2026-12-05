@@ -6,14 +6,18 @@ import { containerId } from "../store/ids.js";
 import { contentOf } from "./content.js";
 import { type ContentItem, containerOf, revisionOf } from "./item-event.js";
 import { ITEM_FEED } from "./item-feed.js";
+import { stepKeys, stepped } from "./item-steps.js";
 import type { Run, Version } from "./run-state.js";
 
 export async function readItem(run: Run, item: ContentItem): Promise<Read> {
   const content = await contentOf(item, run.files, run.lane);
   if ("skipped" in content) return content;
+  const steps = run.state.hooks.itemSteps ?? [];
+  const text = await stepped(steps, { key: item.key, text: content.text }, run.summary);
   return {
     ...content,
-    revision: revisionOf(item, content.text),
+    text,
+    revision: revisionOf(item, text, stepKeys(steps)),
     place: containerId(ITEM_FEED, run.collection.name, containerOf(item)),
   };
 }

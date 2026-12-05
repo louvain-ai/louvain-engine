@@ -283,6 +283,15 @@ importers:
         specifier: ^4.6.7
         version: 4.6.7
 
+  packages/plugins/step-redact:
+    dependencies:
+      '@louvain/engine-core':
+        specifier: workspace:*
+        version: link:../../engine-core
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+
   profiles: {}
 
 packages:

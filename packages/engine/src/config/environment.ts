@@ -137,7 +137,17 @@ const AtLoad = z.object({
     .catch((c) => {
       throw refusal("LOUVAIN_ENGINE_PORT", c.input, 1);
     })
-    .describe("The tool server's port on 127.0.0.1, from 1 to 65535."),
+    .describe("The tool server's port, from 1 to 65535."),
+  LOUVAIN_ENGINE_HOST: z
+    .preprocess(blank, z.union([z.ipv4(), z.ipv6()]).default("127.0.0.1"))
+    .catch((c) => {
+      throw new Error(
+        `LOUVAIN_ENGINE_HOST must be an IP address to listen on, such as 127.0.0.1 or 0.0.0.0, got "${c.input}"`,
+      );
+    })
+    .describe(
+      "The address the tool server listens on: 127.0.0.1, this machine only, unless a container behind a proxy needs 0.0.0.0.",
+    ),
   LOUVAIN_ENGINE_TOKEN: raw.describe(
     "The tool server's bearer token; unset, one is made in .engine/token.",
   ),

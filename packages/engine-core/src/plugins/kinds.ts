@@ -6,6 +6,7 @@ export const KINDS = {
   retriever: "many",
   source: "many",
   surface: "many",
+  step: "many",
   reranker: "one",
   answerer: "one",
 } as const satisfies Record<keyof Contracts, "one" | "many">;

@@ -4,6 +4,7 @@ import { stage } from "../ask-deadline.js";
 import type { ReadContext } from "../fence.js";
 import { hooksOf } from "../hooks.js";
 import type { KeywordLegRead, Row } from "../passages/leg-types.js";
+import { keywordIndexAbsent } from "./absent.js";
 import { bm25Narrowing, bm25Rows } from "./rows.js";
 
 /**
@@ -27,12 +28,14 @@ export async function keywordLeg(
   const degraded = narrowing ? ["keyword:bm25"] : [];
   if (index.passes) return { rows: await index.passes(context, leg), degraded };
   // A build that requires its index: no second matcher answers in its place.
-  const down = narrowing !== null || !index.endpoint.configured();
-  logOf(context).sayOnce(
-    down
-      ? "the keyword index did not answer; searches find by meaning alone until it does: ./engine logs bm25"
-      : "a search filter the keyword index does not carry (figures, knowledge time, a record filter) finds by meaning alone",
-  );
+  const absent = keywordIndexAbsent(context);
+  const down = narrowing !== null || absent;
+  if (!absent)
+    logOf(context).sayOnce(
+      down
+        ? "the keyword index did not answer; searches find by meaning alone until it does: ./engine logs bm25"
+        : "a search filter the keyword index does not carry (figures, knowledge time, a record filter) finds by meaning alone",
+    );
   return { rows: [], degraded: [...degraded, down ? "keyword:index" : "keyword:filter"] };
 }
 

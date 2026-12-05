@@ -15,12 +15,12 @@ import {
   ingestFrom,
   itemLine,
   OriginRefused,
-  openHost,
   openSource,
   printable,
   sourceNamed,
   summaryLines,
 } from "@louvain/engine";
+import { openHost } from "@louvain/engine/open-host";
 import { PluginRefused, type PluginRegistry } from "@louvain/engine-core";
 import { z } from "zod";
 import { openEngine } from "./engine.js";

@@ -36,5 +36,18 @@ export function summaryLines(s: IngestSummary): string[] {
     ...(skipped ? [`skipped ${skipped}: ${skipSummary(s.skipped)}`] : []),
     ...(s.removalsHeld ? [`nothing removed: ${s.removalsHeld}.`] : []),
     ...(keyword.length > 0 ? [`keyword index: ${keyword.join(", ")}`] : []),
+    ...stepLines(s.steps),
   ];
+}
+
+/** What each item step counted, one line a step that counted anything: `redact: 3 (email 2, phone 1)`. */
+function stepLines(steps: IngestSummary["steps"]): string[] {
+  return Object.entries(steps).flatMap(([step, counts]) => {
+    const parts = Object.entries(counts).filter(([, n]) => n > 0);
+    const total = parts.reduce((sum, [, n]) => sum + n, 0);
+    if (total === 0) return [];
+    return [
+      `${printable(step)}: ${total} (${parts.map(([what, n]) => `${printable(what)} ${n}`).join(", ")})`,
+    ];
+  });
 }

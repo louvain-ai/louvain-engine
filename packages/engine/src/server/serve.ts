@@ -1,5 +1,5 @@
 /**
- * The tool server as a function, on loopback: one route table of its own routes (the browser's sign-in when a route
+ * The tool server as a function, on loopback unless its settings name another address: one route table of its own routes (the browser's sign-in when a route
  * takes it, and `POST /ingest` behind its own token when a configured source opens that door) and the configured
  * surfaces'. Every path is canonical or refused, who a request reads as is decided
  * before its body is read (`respond.ts`), a body is capped before anything parses it, every answer carries the security
@@ -20,6 +20,8 @@ import { type RouteTable, routeTable } from "./routes.js";
 import { ToolInputError } from "./tools/arguments.js";
 
 export type ServeSettings = {
+  /** The address to listen on: loopback unless the deployment names another (`LOUVAIN_ENGINE_HOST`). */
+  host?: string | undefined;
   port: number;
   /** How long a tool call's reply may take. */
   toolDeadlineMs: number;
@@ -39,6 +41,10 @@ const MAX_BODY_BYTES = 1_000_000;
 const REQUEST_TIMEOUT_MS = 30_000;
 const HEADERS_TIMEOUT_MS = 10_000;
 
+/** The server listening on its settings' address, or on loopback when they name none. */
+const listen = (server: Server, { port, host = "127.0.0.1" }: ServeSettings) =>
+  new Promise<void>((listening) => server.listen(port, host, listening));
+
 export async function serve(
   settings: ServeSettings,
   surfaces: readonly Started<"surface">[],
@@ -47,7 +53,7 @@ export async function serve(
   const server = createServer();
   server.requestTimeout = REQUEST_TIMEOUT_MS;
   server.headersTimeout = HEADERS_TIMEOUT_MS;
-  await new Promise<void>((listening) => server.listen(settings.port, "127.0.0.1", listening));
+  await listen(server, settings);
   // The sign-in is named for the port the server listens on, so two engines on one machine never share one.
   const { port } = server.address() as AddressInfo;
   const sessions = browserSessions(settings.token, { port, publicOrigin: settings.publicOrigin });

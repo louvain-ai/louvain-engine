@@ -14,5 +14,8 @@ All three ways in are ingest sources (`src/ingest/sources/`), and their items go
 (`src/ingest/ingest.ts`). It adds a new key, leaves an unchanged one alone, replaces an updated one and withdraws a
 removed one (`src/ingest/withdraw.ts`).
 
+The package carries the engine's schema in its build: `engineSchema()` returns the SQL an empty database is loaded
+with, at this package's version, for a host that makes its own databases rather than running `./engine up`.
+
 `./engine help` lists every command, [Architecture](../../docs/architecture.md) maps the code, and the repository's
 `README.md` describes the tools.

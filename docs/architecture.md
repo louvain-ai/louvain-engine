@@ -86,7 +86,8 @@ Ask writes with (`agent`, `scripted`).
 local reranker). Each takes the install's sidecar token.
 
 **`db/`**: `baseline.sql`, the schema an empty database is loaded with, and `upgrades/`, what `./engine reindex`
-applies to a database an earlier release made (empty in this, the first release).
+applies to a database an earlier release made. The `@louvain/engine` package carries the same schema in its build, and
+`engineSchema()` returns it, for a host that makes its own databases.
 
 **`profiles/`**: configurations of their own, each with its own corpus and index. The one the published figure was
 produced with ships here ([How the figure was produced](benchmark-method.md)).

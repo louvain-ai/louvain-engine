@@ -93,7 +93,9 @@ What a deployment decides, the engine reads through one `Host` (`packages/engine
 | `readableSet` | Who may read what: a relation naming the collections a reader may read, or their list, and any record admitted by id (none here) | Required |
 | `endpoints` | How a sidecar that is not a plain HTTP service is reached | Plain HTTP |
 
-Each entry point hands its host to the engine it builds (`createEngine({ host: openHost(store.sql, grants), … })`), and
+Each entry point hands its host to the engine it builds (`createEngine({ host: openHost(store.sql, grants), … })`;
+`openHost` is imported from `@louvain/engine/open-host`, the engine's second door, so a deployment that binds its own
+host never loads the engine's), and
 every read runs on the engine's context, which carries that host's `readableSet` (`fence(context, viewer)`): nothing
 binds it, and no read reaches a resolver its context was not made with. A deployment with access rules of its own
 binds a host whose `readableSet` answers them, in code; a configuration cannot name one.

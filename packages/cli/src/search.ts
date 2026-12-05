@@ -6,7 +6,6 @@
 import type { Engine } from "@louvain/engine";
 import {
   counted,
-  openHost,
   openReading,
   openSearch,
   SEARCH_USAGE,
@@ -15,6 +14,7 @@ import {
   searchArgs,
   searchLine,
 } from "@louvain/engine";
+import { openHost } from "@louvain/engine/open-host";
 import { DEFAULT_READER, PluginRefused } from "@louvain/engine-core";
 import { openEngine } from "./engine.js";
 import { stopOn, usage } from "./stop.js";

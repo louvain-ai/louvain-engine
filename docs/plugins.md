@@ -250,6 +250,32 @@ engine.config.ts:40 could not be loaded: the fileReader "recipe" refuses its set
   → at servesLabel. The engine does not start on its defaults in place of a configuration that failed
 ```
 
+## Redact at ingest
+
+`redact()` is an item step: every item's words go through it before they are kept, so nothing it matches is stored,
+indexed, embedded or shown. It replaces email addresses, phone numbers and card numbers (a run of 13 to 19 digits that
+passes the Luhn check) by default, and any patterns you name:
+
+```ts
+import { redact } from "@louvain/step-redact";
+
+export default defineEngine({
+  steps: [
+    redact({
+      builtIns: ["email", "card"],
+      patterns: [{ name: "staff-id", pattern: "\\bSTF-\\d{6}\\b" }],
+      replacement: "[redacted:{name}]",
+    }),
+  ],
+});
+```
+
+Each match becomes `replacement`, with `{name}` the pattern's name, and the ingest's summary counts them by name
+(`redact: 3 (email 2, staff-id 1)`). A step's key (its id, version, fingerprint and settings) is part of every item's
+revision, so changing the redactor reads the collection again under it on the next ingest. A step is the engine-core
+contract `Step` (id, version, fingerprint, config, run); a step plugin starts as a step and its settings, and the
+engine binds the two (`itemStep`).
+
 ## Add a source
 
 A source is how a system of yours becomes a collection. Copy `packages/plugins/source-http/src/index.ts`: a

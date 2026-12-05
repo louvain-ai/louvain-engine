@@ -22,11 +22,12 @@ command that reads the settings, by name.
 | `LOUVAIN_EMBEDDINGS_HOST_PORT` | 8091 | The embedding sidecar's port |
 | `LOUVAIN_BM25_HOST_PORT` | 8095 | The keyword sidecar's port |
 | `LOUVAIN_ENGINE_PORT` | 8080 | The tool server's port (a whole number from 1 to 65535; anything else refuses the start) |
+| `LOUVAIN_ENGINE_HOST` | 127.0.0.1 | The address the tool server listens on: an IP address (anything else refuses the start). `0.0.0.0` serves every interface, for a container behind a TLS proxy |
 | `LOUVAIN_EMBEDDINGS_BULK_HOST_PORT` | 8092 | The bulk embedding lane's port (Compose profile `bulk`) |
 | `LOUVAIN_EMBEDDINGS_BULK_URL` | unset: loading embeds on the query lane | The bulk lane's address |
 | `DATABASE_URL` | built by `./engine` from the Postgres port and `.engine/db-password` | The database. One you set is yours: `./engine` never changes its password |
 | `LOUVAIN_EMBEDDINGS_URL` | built from the embedding port | The embedding sidecar |
-| `LOUVAIN_BM25_URL` | built from the keyword port | The keyword sidecar. Unset outside `./engine`, keyword search is Postgres's own full-text search |
+| `LOUVAIN_BM25_URL` | built from the keyword port | The keyword sidecar. Unset outside `./engine`, there is no keyword index: searches find by meaning and figures, a listing by words is empty, and the engine says so once, never as an error |
 | `LOUVAIN_SIDECAR_TOKEN` | a random token in `.engine/sidecar-token` | The bearer every sidecar request carries |
 | `LOUVAIN_EMBEDDINGS_CONCURRENCY` | 1 | Batches the embedding sidecar runs at once |
 | `LOUVAIN_EMBEDDINGS_MAX_QUEUE` | 64 | Batches it holds waiting |
