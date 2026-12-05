@@ -1,6 +1,6 @@
 {
   "name": "@louvain/step-redact",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "An item step for Louvain Engine: email, phone and card numbers, and patterns you name, redacted before an item is kept.",
   "license": "Apache-2.0",
   "author": "Louvain AI Ltd",
