@@ -1,6 +1,6 @@
 {
   "name": "@louvain/embeddings",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Embedders for the engine: a sidecar over HTTP or a local model, one vector space per lane.",
   "license": "Apache-2.0",
   "author": "Louvain AI Ltd",
