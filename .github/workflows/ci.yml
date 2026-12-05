@@ -7,7 +7,8 @@
 # the SQL text each read sends, recorded, on a database each test builds from db/baseline.sql.
 # `dco` (pull requests only): every commit of the pull request carries a `Signed-off-by:` trailer naming its own author,
 # the Developer Certificate of Origin (CONTRIBUTING.md, "Sign your commits"). Dependabot's commits are the one
-# exception: a bot cannot certify the DCO, and its version bumps carry no authored code.
+# exception, and so are release-please's release commits: a bot cannot certify the DCO, and neither carries authored
+# code (a version bump, a changelog written from already signed-off commits).
 name: ci
 on:
   push:
@@ -31,11 +32,14 @@ jobs:
           HEAD: ${{ github.event.pull_request.head.sha }}
           OPENER: ${{ github.event.pull_request.user.login }}
           DEPENDABOT: "dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>"
+          RELEASER: "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
+          BRANCH: ${{ github.event.pull_request.head.ref }}
         run: |
           missing=0
           for commit in $(git rev-list "$BASE..$HEAD"); do
             author="$(git log -1 --format='%an <%ae>' "$commit")"
             if [ "$OPENER" = "dependabot[bot]" ] && [ "$author" = "$DEPENDABOT" ]; then continue; fi
+            case "$BRANCH" in release-please--*) [ "$OPENER" = "github-actions[bot]" ] && [ "$author" = "$RELEASER" ] && continue ;; esac
             if ! git log -1 --format='%(trailers:key=Signed-off-by,valueonly)' "$commit" | grep -qixF -- "$author"; then
               printf '%s\n' "::error::$(git log -1 --format='%h %s' "$commit"): no 'Signed-off-by: $author'"
               missing=1
