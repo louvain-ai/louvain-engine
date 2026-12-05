@@ -108,11 +108,44 @@ Nothing found among 7 loaded documents.
 
 - `--full-ids` prints the whole id, which `louvain_read_source` takes.
 - `--question "<question>"` also searches the question the words were chosen for.
+- `--org <slug>` searches that org (below).
 - `--` ends the flags: `./engine search -- -5% rise`.
 - A record shows the date it states; a document from another app shows the app before its date.
 
 Running `ingest` again loads only what changed. [Ingest](ingest.md) has the options and [How search works](search.md)
 the page.
+
+## Orgs: many workspaces in one database
+
+One database holds many orgs, each read alone: a search in one finds nothing loaded into another, and an id from
+another answers as an id that is no document's. Every command works in `default`, the org the schema makes, unless it
+is given `--org <slug>`; the command names the org, and the engine never chooses one.
+
+```text
+$ ./engine org add acme
+acme is made: load into it with ./engine ingest <source> --org acme …
+$ ./engine ingest records --records tickets.jsonl --org acme
+ingesting tickets.jsonl into "tickets" in org "acme"
+…
+$ ./engine search --org acme "VPN"
+1. VPN drops at 17:00 · 2026-11-02 · 96b8f1a15cc1
+$ ./engine search "VPN"
+Nothing found: no documents are loaded yet. Load a folder with ./engine ingest folder --folder <path>.
+$ ./engine org list
+acme
+default
+$ ./engine org remove acme
+acme is removed, with everything loaded into it.
+```
+
+- **`org add <slug>`** makes an org: lower-case letters, digits, dashes and underscores, at most 63.
+- **`org remove <slug>`** deletes the org and everything loaded into it: its documents, passages, vectors and keyword
+  entries. Nothing of it is left to read, which is how a person's data is erased on request. `default` is never
+  removed.
+- **`--org <slug>`** on `ingest` and `search` names the org; a slug that is no org's is refused before anything is
+  read or written.
+- The tool server serves the default org to its own tokens. A host that serves many orgs over one server names the org
+  per token ([Permissions](permissions.md), Many orgs in one database).
 
 ## Connect an agent
 

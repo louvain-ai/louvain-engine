@@ -7,6 +7,7 @@
  */
 import type { Route } from "@louvain/engine-core";
 import { withFenceMemo } from "../read/fence-memo.js";
+import type { Admitted } from "./admitted.js";
 import type { BrowserSessions } from "./browser-session.js";
 import { authorized, type Readers } from "./readers.js";
 import type { ReadingFor } from "./reading.js";
@@ -28,7 +29,7 @@ export type Answering = {
  * reads keep. Or who writes, or the answer that refuses it.
  */
 export type Admission =
-  | { reader: { name: string; principal: string } | null }
+  | { reader: ({ name: string } & Admitted) | null }
   | { writer: string }
   | { refused: Response };
 
@@ -55,8 +56,8 @@ export function admit(
     return writeToken !== null && authorized(given, writeToken)
       ? { writer: TOKEN_HOLDER }
       : { refused: unauthorized() };
-  const principal = readers.fromHeader(given);
-  if (principal !== null) return { reader: { name: `token ${principal}`, principal } };
+  const admitted = readers.fromHeader(given);
+  if (admitted !== null) return { reader: { name: `token ${admitted.principal}`, ...admitted } };
   const open = route?.needs === "none";
   if (!open && !(route?.needs === "read" && route.signIn === "cookie"))
     return { refused: unauthorized() };
@@ -90,7 +91,10 @@ export async function respond(
   if (reader === null) return unauthorized();
   // One resolution of the reader for the whole request, however many reads it fences.
   return withFenceMemo(() =>
-    found.handle(bare, { ...answering.reading(reader.principal), reader: reader.name }),
+    found.handle(bare, {
+      ...answering.reading(reader.principal, reader.orgId),
+      reader: reader.name,
+    }),
   );
 }
 
@@ -107,9 +111,9 @@ export function signInRoutes(readers: Readers, sessions: BrowserSessions): Route
       needs: "none",
       handle: async (request) => {
         const given = await tokenIn(request);
-        const principal = typeof given === "string" ? readers.of(given.trim()) : null;
-        if (principal === null) return json(401, { error: "wrong_token" });
-        const cookie = sessions.signIn(principal);
+        const admitted = typeof given === "string" ? readers.of(given.trim()) : null;
+        if (admitted === null) return json(401, { error: "wrong_token" });
+        const cookie = sessions.signIn(admitted);
         return new Response(null, { status: 204, headers: { "set-cookie": cookie } });
       },
     },

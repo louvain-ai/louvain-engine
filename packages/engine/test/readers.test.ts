@@ -26,11 +26,11 @@ test("a token reads as the reader holding it; any other token, or none, as no re
     { principal: DEFAULT_READER, token: OWN },
     { principal: "alice", token: ALICE },
   ]);
-  assert.equal(readers.of(OWN), DEFAULT_READER);
-  assert.equal(readers.of(ALICE), "alice");
+  assert.deepEqual(readers.of(OWN), { principal: DEFAULT_READER });
+  assert.deepEqual(readers.of(ALICE), { principal: "alice" });
   for (const other of ["", "a", `${ALICE}a`, ALICE.slice(1), "x".repeat(40)])
     assert.equal(readers.of(other), null, JSON.stringify(other));
-  assert.equal(readers.fromHeader(`Bearer ${ALICE}`), "alice");
+  assert.deepEqual(readers.fromHeader(`Bearer ${ALICE}`), { principal: "alice" });
   for (const header of [undefined, "", "Bearer", `Basic ${ALICE}`, `Bearer ${ALICE} extra`])
     assert.equal(readers.fromHeader(header), null, String(header));
   assert.deepEqual(readers.named, ["alice"]);
@@ -61,8 +61,8 @@ test("a reader's token is made once, in a file only its user reads, named by the
     const token = heldToken(file);
     assert.equal(token.length >= 32, true);
     const readers = readersOf(dir, OWN);
-    assert.equal(readers.of(token), "alice");
-    assert.equal(readers.of(OWN), DEFAULT_READER);
+    assert.deepEqual(readers.of(token), { principal: "alice" });
+    assert.deepEqual(readers.of(OWN), { principal: DEFAULT_READER });
     assert.deepEqual(readerFiles(dir), [{ name: "alice", file }]);
     assert.equal(removeReader(dir, "alice"), true);
     assert.equal(removeReader(dir, "alice"), false);

@@ -9,6 +9,41 @@ tool's output or the configuration; its entry says how.
 
 ### Added
 
+- **Many orgs in one database.** A host that serves many workspaces from one database makes an org per workspace and
+  names it per request and per ingest; the engine never decides which org a request belongs to, and a single-org
+  install names none and reads in `default` as before.
+  - `./engine org add <slug>`, `org remove <slug>` and `org list`: one database holds many orgs, each read alone.
+    `remove` deletes the org and everything loaded into it (documents, passages, vectors and keyword entries), which is
+    how a person's data is erased on request; `default` is never removed. `--org <slug>` on `ingest` and `search`
+    names the org a command works in, and a slug that is no org's is refused before anything is read or written.
+  - `createOrg(sql, slug)` returns the new org's id (`OrgRefused` for a taken or malformed slug), `orgIdOf(sql, slug)`
+    finds one, `listOrgs(sql)` names each, and `deleteOrg(engine.writes, orgId)` removes an org whole: its keyword
+    entries, then its row, which every org-keyed table cascades from. The default org is never deleted.
+    `missingOrgs(sql, ids)` names the ids that are no org.
+  - `startToolServer(engine, state, { readerOf })`: `readerOf` may answer an object of `principal` and `orgId`, and
+    that request reads in that org alone. A string still reads in the default org. The `Admitted` and `HostReader`
+    types say so.
+  - `startToolServer(engine, state, { orgs })` refuses to start when an org it is asked to serve is not in the
+    database.
+  - `openReading(engine)(reader, orgId?)`, `openTools(engine)(reader, orgId?)` and `openSearch(engine, orgId?)`
+    read in the org named; `ingestFrom(…, { orgId })` loads into it (refused when the database does not hold it); and
+    `reindexKeywords(writes, orgId?)` rebuilds that org's keyword entries alone.
+
+### Changed
+
+- **A relation's settings are set by the statement that joins it.** `ReadableRelation.settings` used to be required
+  of the session; the engine now sets each with `set_config(name, value, true)` in the statement that joins the
+  relation, before the function runs, and checks it in every row. `@louvain/engine-pg-rebac` therefore answers with
+  `rebac.readable_set` on any pool, its `rebac.tenant` set per statement, and no longer falls back to a list on a pool
+  that does not hold it: one pool serves every org, and a database URL needs no `?rebac.tenant=`.
+- **`Readers.of` and `Readers.fromHeader` answer an object of `principal` and an optional `orgId`**, not a string, so
+  a request carries its org.
+  A host that builds its own `Readers` returns the object (an absent `orgId` is the default org).
+
+## [0.5.0] - 2026-12-05
+
+### Added
+
 - **The keyword index as an image.** Each release publishes `services/keyword-index` as `ghcr.io/louvain-ai/bm25`, at
   the release's version, for linux/amd64 and linux/arm64, with an SBOM and provenance, signed keyless with cosign. A
   host that runs the engine from npm no longer builds the sidecar itself to get the keyword leg.
@@ -168,6 +203,9 @@ tools an AI agent calls over MCP.
 - **Documentation** in `docs/`: configuration, ingest, search, permissions, the security model, limits, operations
   and how the benchmark figure was measured.
 
-[Unreleased]: https://github.com/louvain-ai/louvain-engine/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/louvain-ai/louvain-engine/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/louvain-ai/louvain-engine/compare/v0.4.0...v0.5.0
+[0.4.0]: https://github.com/louvain-ai/louvain-engine/compare/v0.3.0...v0.4.0
+[0.3.0]: https://github.com/louvain-ai/louvain-engine/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/louvain-ai/louvain-engine/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/louvain-ai/louvain-engine/releases/tag/v0.1.0

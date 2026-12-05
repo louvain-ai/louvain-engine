@@ -3,7 +3,7 @@ import type { Engine } from "../../engine.js";
 import type { ReadContext } from "../../read/fence.js";
 import { retrieverPool } from "../../search/pool.js";
 import type { SearchWith } from "../../search/pool-types.js";
-import { workspaceIdOnce } from "../../store/tenant.js";
+import { orgIn } from "../../store/tenant.js";
 import type { ToolResult, ToolRun } from "../protocol.js";
 import { str, ToolInputError } from "./arguments.js";
 import { toolArgs } from "./input.js";
@@ -23,7 +23,7 @@ type Pool = SearchWith;
 type ToolCall = { context: ReadContext; reader: ReaderId; pool: Pool };
 type OpenTool = (asked: Record<string, unknown>, call: ToolCall) => Promise<ToolResult>;
 
-/** What the tools read: the engine's context, plugins and settings, and its store, whose database names the one org. */
+/** What the tools read: the engine's context, plugins and settings, and its store, whose database holds the orgs. */
 export type ToolEngine = Pick<Engine, "context" | "plugins" | "store" | "settings">;
 
 /** Each tool by its name: what it runs with the arguments it declared. */
@@ -43,15 +43,16 @@ export const poolOf = ({ plugins, settings }: Pick<Engine, "plugins" | "settings
 });
 
 /**
- * The open tools over this engine, bound to one reader at a time, so every call reads under that reader's fence. A
- * search reads the configuration's retrievers and reranker (`search/pool.ts`).
+ * The open tools over this engine, bound to one reader at a time, in the org it reads in (absent: the default org), so
+ * every call reads under that reader's fence in that org alone. A search reads the configuration's retrievers and
+ * reranker (`search/pool.ts`).
  */
-export function openTools(engine: ToolEngine): (principal: string) => ToolRun {
+export function openTools(engine: ToolEngine): (principal: string, orgId?: string) => ToolRun {
   // Made once: with no retriever configured the start is refused, never the first search.
   const pool = poolOf(engine);
-  const orgId = workspaceIdOnce(engine.store.sql);
-  return (principal) => async (name, args) => {
-    const reader = { orgId: await orgId(), principal };
+  const org = orgIn(engine.store.sql);
+  return (principal, orgId) => async (name, args) => {
+    const reader = { orgId: await org(orgId), principal };
     const asked = toolArgs(name, args, engine.settings);
     const tool = TOOLS.get(name);
     if (!tool) throw new Error(`unknown tool: ${name}`);
@@ -59,12 +60,15 @@ export function openTools(engine: ToolEngine): (principal: string) => ToolRun {
   };
 }
 
-/** One search as the search tool runs it, for a caller in this process (the terminal's `search`): the default reader's. */
-export function openSearch(engine: ToolEngine) {
+/**
+ * One search as the search tool runs it, for a caller in this process (the terminal's `search`): the default reader's,
+ * in `orgId` (absent: the default org).
+ */
+export function openSearch(engine: ToolEngine, orgId?: string) {
   const pool = poolOf(engine);
-  const orgId = workspaceIdOnce(engine.store.sql);
+  const org = orgIn(engine.store.sql);
   return async (args: Record<string, unknown>) => {
-    const reader = { orgId: await orgId(), principal: DEFAULT_READER };
+    const reader = { orgId: await org(orgId), principal: DEFAULT_READER };
     return searchOrList(
       engine.context,
       toolArgs("louvain_search_sources", args, engine.settings),

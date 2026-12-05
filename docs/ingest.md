@@ -15,13 +15,16 @@ usage: ./engine ingest folder [flags]
   --yes                 remove even when most of the collection would go
   --take-over           take over a collection another source feeds
   --files <value>       the folder files the items name may be read under
+  --org <value>         the org to load into (./engine org add <slug>); default when none
   --help                these lines
 $ ./engine ingest folder --folder nowhere
 engine: folder: nowhere is not a folder that exists
 ```
 
 Each source fills a **collection**: the folder's or file's name unless you pass `--collection`. A name is letters,
-digits, dashes and underscores, up to 100 characters. A collection belongs to the source that fills it.
+digits, dashes and underscores, up to 100 characters. A collection belongs to the source that fills it. With
+`--org <slug>` the run loads into that org ([Operations](operations.md), Orgs); a collection of one name in two orgs
+is two collections.
 
 ## Load a folder
 

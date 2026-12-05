@@ -27,3 +27,14 @@ test("no words, or a --question with nothing after it, is the usage, never a sea
   assert.equal(searchArgs(["--question", "When?"]), null);
   assert.match(SEARCH_USAGE, /--question "<question>"/);
 });
+
+test("--org names the org to search in; with no value it is the usage", () => {
+  assert.deepEqual(searchArgs(["--org", "acme", "lease"]), {
+    words: "lease",
+    fullIds: false,
+    org: "acme",
+  });
+  assert.equal(searchArgs(["lease", "--org"]), null);
+  assert.equal(searchArgs(["lease", "--org="]), null);
+  assert.match(SEARCH_USAGE, /--org <slug>/);
+});

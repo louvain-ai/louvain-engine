@@ -6,13 +6,14 @@
  */
 import { createHash, timingSafeEqual } from "node:crypto";
 import { DEFAULT_READER } from "@louvain/engine-core";
+import type { Admitted, HostReader } from "./admitted.js";
 import { namedTokens } from "./reader-files.js";
 import { EngineTokenRefused } from "./token.js";
 
 /** Which reader a token, or a request's bearer header, reads as (null for none); and the readers beside the default. */
 export type Readers = {
-  readonly of: (token: string) => string | null;
-  readonly fromHeader: (authorization: string | undefined) => string | null;
+  readonly of: (token: string) => Admitted | null;
+  readonly fromHeader: (authorization: string | undefined) => Admitted | null;
   readonly named: readonly string[];
 };
 
@@ -31,12 +32,12 @@ export function readerTable(held: readonly Held[]): Readers {
     throw new EngineTokenRefused(
       `two readers hold one token (one is "${shared.principal}"): give each reader a token of its own`,
     );
-  const of = (token: string) => {
+  const of = (token: string): Admitted | null => {
     if (token === "") return null;
     const given = digest(token);
     let found: string | null = null;
     for (const row of rows) if (timingSafeEqual(given, row.digest)) found = row.principal;
-    return found;
+    return found === null ? null : { principal: found };
   };
   return {
     of,
@@ -48,14 +49,18 @@ export function readerTable(held: readonly Held[]): Readers {
 /**
  * `table`, then a host's own readers for a token the table does not hold: asked on every request, so a reader the host
  * adds or removes while the server runs is admitted or refused at once. The engine's own token and its named readers
- * come first, so a host can never take one of their tokens over.
+ * come first, so a host can never take one of their tokens over. A host's reader named alone reads in the default org.
  */
 export function withHostReaders(
   table: Readers,
-  readerOf?: (token: string) => string | null,
+  readerOf?: (token: string) => HostReader | null,
 ): Readers {
   if (!readerOf) return table;
-  const of = (token: string) => table.of(token) ?? (token === "" ? null : readerOf(token));
+  const host = (token: string): Admitted | null => {
+    const named = token === "" ? null : readerOf(token);
+    return typeof named === "string" ? { principal: named } : named;
+  };
+  const of = (token: string) => table.of(token) ?? host(token);
   return {
     of,
     fromHeader: (authorization) => of(BEARER.exec(authorization ?? "")?.[1] ?? ""),

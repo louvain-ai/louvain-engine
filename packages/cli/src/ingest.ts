@@ -14,6 +14,7 @@ import {
   IngestSourceRefused,
   ingestFrom,
   itemLine,
+  OrgRefused,
   OriginRefused,
   openSource,
   printable,
@@ -24,6 +25,7 @@ import { openHost } from "@louvain/engine/open-host";
 import { PluginRefused, type PluginRegistry } from "@louvain/engine-core";
 import { z } from "zod";
 import { openEngine } from "./engine.js";
+import { orgNamed } from "./orgs-flag.js";
 import { type Field, fieldsOf, helpOf, optionsOf, requestOf } from "./request-flags.js";
 import { stopOn, usage } from "./stop.js";
 
@@ -33,12 +35,16 @@ const Run = z.object({
   yes: z.boolean().optional().describe("remove even when most of the collection would go"),
   "take-over": z.boolean().optional().describe("take over a collection another source feeds"),
   files: z.string().optional().describe("the folder files the items name may be read under"),
+  org: z
+    .string()
+    .optional()
+    .describe("the org to load into (./engine org add <slug>); default when none"),
   help: z.boolean().optional().describe("these lines"),
 });
 const RUN = fieldsOf(Run);
 
 const usageOf = (plugins: PluginRegistry) =>
-  "usage: ./engine ingest <source> [--<field> <value> …] [--keep] [--yes] [--take-over] [--files <folder>]\n" +
+  "usage: ./engine ingest <source> [--<field> <value> …] [--keep] [--yes] [--take-over] [--files <folder>] [--org <slug>]\n" +
   `       ./engine ingest <source> --help lists its fields; engine.config.ts runs: ${plugins
     .list("source")
     .map((s) => s.name)
@@ -57,12 +63,14 @@ async function ingest(engine: Engine, name: string, argv: string[]): Promise<voi
   const values = flags(name, fields, argv);
   const run = Run.parse(requestOf(RUN, values));
   const source = openSource(plugins, name, requestOf(fields, values));
+  const orgId = await orgNamed(engine, run.org);
   if (run.files !== undefined && source.files !== undefined)
     throw new IngestSourceRefused(
       `--files: the "${name}" source reads its files under ${shown(source.files)}, which its request named`,
     );
+  const into = run.org === undefined ? "" : ` in org "${printable(run.org)}"`;
   console.log(
-    `ingesting ${printable(shown(source.origin))} into "${printable(source.collection)}"`,
+    `ingesting ${printable(shown(source.origin))} into "${printable(source.collection)}"${into}`,
   );
   const summary = await ingestFrom(engine.writes, source, {
     source: name,
@@ -71,6 +79,7 @@ async function ingest(engine: Engine, name: string, argv: string[]): Promise<voi
     removals: run.keep ? "keep" : "sync",
     takeOver: run["take-over"] === true,
     removeMany: run.yes === true,
+    ...(orgId === undefined ? {} : { orgId }),
     onItem: (outcome) => {
       const line = itemLine(outcome);
       if (line) console.log(line);
@@ -121,7 +130,14 @@ function filesFolder(path: string | undefined): string | null {
 
 /** A refusal is the person's to act on: said, with what to do for a collection another source feeds. */
 function refused(err: unknown): void {
-  if (!(err instanceof IngestRefused || err instanceof IngestSourceRefused)) throw err;
+  if (
+    !(
+      err instanceof IngestRefused ||
+      err instanceof IngestSourceRefused ||
+      err instanceof OrgRefused
+    )
+  )
+    throw err;
   console.error(`engine: ${err.message}`);
   if (err instanceof OriginRefused)
     console.error(

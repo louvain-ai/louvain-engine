@@ -32,6 +32,10 @@ describe("pgRebac on pg_rebac's SQL", { skip: skipWithoutDatabase }, () => {
   let org: string;
   const tenantOf = (orgId: string) => orgId;
 
+  /** What a reader reads, as the engine's fence reads it: the relation's rows on the shared pool, or the list. */
+  const setOf = async (resolver: ReturnType<typeof pgRebac>, principal: string, orgId = org) =>
+    [...(await readableOf(sql, resolver, { principal, orgId })).containers].sort();
+
   /** Writes a reader's projection as rebacd does: under the reader's lock, at no token. */
   const project = (t: string, principal: string, containers: string[]) =>
     sql.begin(async (tx) => {
@@ -58,14 +62,11 @@ describe("pgRebac on pg_rebac's SQL", { skip: skipWithoutDatabase }, () => {
   });
 
   test("a reader's set is pg_rebac's, the engine's slashed containers whole", async () => {
-    assert.deepEqual(
-      await pgRebac(sql, { tenantOf }).readableSet("alice", org),
-      [PAYROLL, HANDBOOK].sort(),
-    );
+    assert.deepEqual(await setOf(pgRebac(sql, { tenantOf }), "alice"), [PAYROLL, HANDBOOK].sort());
   });
 
   test("a reader asked and granted nothing reads nothing", async () => {
-    assert.deepEqual(await pgRebac(sql, { tenantOf }).readableSet("bob", org), []);
+    assert.deepEqual(await setOf(pgRebac(sql, { tenantOf }), "bob"), []);
   });
 
   test("a reader pg_rebac cannot answer for is unavailable, whatever another pg_rebac namespace holds for that name", async () => {
@@ -80,9 +81,7 @@ describe("pgRebac on pg_rebac's SQL", { skip: skipWithoutDatabase }, () => {
     const daemon = await standIn(async (body) => project(body.tenant, body.principal, [HANDBOOK]));
     try {
       const lookup = `http://127.0.0.1:${(daemon.address() as AddressInfo).port}`;
-      assert.deepEqual(await pgRebac(sql, { tenantOf, lookup }).readableSet("dave", org), [
-        HANDBOOK,
-      ]);
+      assert.deepEqual(await setOf(pgRebac(sql, { tenantOf, lookup }), "dave"), [HANDBOOK]);
     } finally {
       daemon.close();
     }
@@ -110,9 +109,7 @@ describe("pgRebac on pg_rebac's SQL", { skip: skipWithoutDatabase }, () => {
     const daemon = await standIn(async (body) => project(body.tenant, body.principal, [HANDBOOK]));
     try {
       const lookup = `http://127.0.0.1:${(daemon.address() as AddressInfo).port}`;
-      assert.deepEqual(await pgRebac(sql, { tenantOf, lookup }).readableSet("frank", org), [
-        HANDBOOK,
-      ]);
+      assert.deepEqual(await setOf(pgRebac(sql, { tenantOf, lookup }), "frank"), [HANDBOOK]);
     } finally {
       daemon.close();
     }
@@ -130,9 +127,7 @@ describe("pgRebac on pg_rebac's SQL", { skip: skipWithoutDatabase }, () => {
       const daemon = await standIn(async (body) => project(body.tenant, body.principal, [PAYROLL]));
       try {
         const lookup = `http://127.0.0.1:${(daemon.address() as AddressInfo).port}`;
-        assert.deepEqual(await pgRebac(sql, { tenantOf, lookup }).readableSet("gina", org), [
-          PAYROLL,
-        ]);
+        assert.deepEqual(await setOf(pgRebac(sql, { tenantOf, lookup }), "gina"), [PAYROLL]);
       } finally {
         daemon.close();
       }
@@ -151,16 +146,13 @@ describe("pgRebac on pg_rebac's SQL", { skip: skipWithoutDatabase }, () => {
       await tx`select rebac.lock_principal(${org}, 'hana')`;
       await tx`select rebac.project(${org}, 'hana', ${[HANDBOOK, PAYROLL]}::text[], null, 'live', now(), ${[node]}::text[])`;
     });
-    assert.deepEqual(
-      await pgRebac(sql, { tenantOf }).readableSet("hana", org),
-      [PAYROLL, HANDBOOK].sort(),
-    );
+    assert.deepEqual(await setOf(pgRebac(sql, { tenantOf }), "hana"), [PAYROLL, HANDBOOK].sort());
     // A member with no rows of their own reads the node's, and is not told "nothing" by the breadth check.
     await sql.begin(async (tx) => {
       await tx`select rebac.lock_principal(${org}, 'ivan')`;
       await tx`select rebac.project(${org}, 'ivan', ${[]}::text[], null, 'live', now(), ${[node]}::text[])`;
     });
-    assert.deepEqual(await pgRebac(sql, { tenantOf }).readableSet("ivan", org), [HANDBOOK]);
+    assert.deepEqual(await setOf(pgRebac(sql, { tenantOf }), "ivan"), [HANDBOOK]);
     // Nobody reads as a node.
     await assert.rejects(
       pgRebac(sql, { tenantOf }).readableSet(node, org),
@@ -168,55 +160,51 @@ describe("pgRebac on pg_rebac's SQL", { skip: skipWithoutDatabase }, () => {
     );
   });
 
-  test("on a pool whose sessions hold the tenant, the engine joins rebac.readable_set and reads the list's rows", async () => {
-    const tenanted = postgres(db.url, {
-      max: 2,
-      onnotice: () => {},
-      connection: { "rebac.tenant": org },
-    });
+  test("one pool serves every tenant: each relation is read under its own, whatever a session holds", async () => {
+    await project("tenant-b", "alice", ["ingest/board/minutes"]);
     const another = postgres(db.url, {
       max: 1,
       onnotice: () => {},
       connection: { "rebac.tenant": "another-tenant" },
     });
     try {
-      const resolver = pgRebac(tenanted, { tenantOf });
-      const answered = await resolver.readableSet("alice", org);
-      assert.deepEqual(answered, {
+      const two = pgRebac(sql, { tenantOf: (orgId) => (orgId === "b" ? "tenant-b" : orgId) });
+      assert.deepEqual(await two.readableSet("alice", org), {
         fn: "rebac.readable_set",
         args: ["alice"],
         settings: { "rebac.tenant": org },
       });
-      const joined = await readableOf(tenanted, resolver, { principal: "alice", orgId: org });
-      assert.ok(joined.relation, "read through the relation");
-      assert.deepEqual(
-        [...joined.containers].sort(),
-        await pgRebac(sql, { tenantOf }).readableSet("alice", org),
-      );
-      assert.deepEqual(await resolver.readableSet("bob", org), []);
-      await assert.rejects(resolver.readableSet("carol", org), PermissionsUnavailable);
-      await assert.rejects(resolver.readableSet("erin", org), ReaderNotProjected);
-      // A relation read where its `rebac.tenant` is not the session's never reads another's rows: with none set,
-      // pg_rebac refuses (RB400); with another set, the statement's gate admits nothing.
+      assert.deepEqual(await setOf(two, "alice"), [PAYROLL, HANDBOOK].sort());
+      assert.deepEqual(await setOf(two, "alice", "b"), ["ingest/board/minutes"]);
+      // A session holding another `rebac.tenant` changes nothing: the statement sets the reader's own.
+      const held = await readableOf(another, two, { principal: "alice", orgId: org });
+      assert.deepEqual([...held.containers].sort(), [PAYROLL, HANDBOOK].sort());
+      // The same relation replayed for a reader `another-tenant` holds rows for reads that answer alone.
       const stated = {
         fn: "rebac.readable_set",
         args: ["carol"],
-        settings: { "rebac.tenant": org },
+        settings: { "rebac.tenant": "another-tenant" },
       };
-      const replayed = { ...resolver, readableSet: async () => stated };
-      await assert.rejects(
-        readableOf(sql, replayed, { principal: "carol", orgId: org }),
-        (err: Error & { code?: string }) => err.code === "RB400",
-      );
-      const elsewhere = await readableOf(another, replayed, { principal: "carol", orgId: org });
-      assert.deepEqual(elsewhere.containers, [], "carol's rows in another tenant are not read");
+      const replayed = { ...two, readableSet: async () => stated };
+      const elsewhere = await readableOf(sql, replayed, { principal: "carol", orgId: org });
       assert.deepEqual(
-        await another`select c from rebac.readable_set('carol') c`.then((r) => r.length),
-        1,
-        "though that tenant holds them",
+        elsewhere.containers,
+        ["ingest/board/minutes"],
+        "read in another-tenant, as stated",
+      );
+      await assert.rejects(
+        readableOf(
+          sql,
+          { ...two, readableSet: async () => ({ ...stated, settings: { "rebac.tenant": org } }) },
+          {
+            principal: "carol",
+            orgId: org,
+          },
+        ),
+        (err: Error & { code?: string }) => err.code === "RB503",
+        "carol is unavailable in the org's tenant, and nothing of another-tenant's answers for her",
       );
     } finally {
-      await tenanted.end({ timeout: 5 });
       await another.end({ timeout: 5 });
     }
   });

@@ -30,20 +30,17 @@ const engine = createEngine({ store, embedder: embedderFor(host), plugins, host,
 A reader reads as their reader name, SpiceDB's `user:<t>/<name>`, and a container is the engine's own id
 (`ingest/<collection>/<folder>`), written as `container:<t>/<id>`, where `<t>` is what `tenantOf` gives.
 
-## Joined, not listed
+## Joined, not listed, on one pool for every org
 
-On a pool whose sessions hold the org's `rebac.tenant`, the resolver answers with the relation `rebac.readable_set(<reader>)`,
-and every fenced statement the engine sends joins it: pg_rebac inlines it as a semi-join on its own index, and the set
-never leaves Postgres. Set it once, as a startup parameter in the database URL:
+The resolver answers a reader who may read something with the relation `rebac.readable_set(<reader>)`, naming the
+reader's `rebac.tenant` as its setting, and every fenced statement the engine sends joins it: the set never leaves
+Postgres. The engine sets `rebac.tenant` in each such statement, local to its transaction and before pg_rebac's function
+runs, and checks it in every row the function yields. One pool therefore serves every org, and nothing is set on the
+connection: a database URL needs no `?rebac.tenant=`, and a session that holds one is never what a read is answered by.
+A host serving many orgs from one database maps each org to its own with `tenantOf`.
 
-```sh
-DATABASE_URL="postgres://engine@db/engine?rebac.tenant=acme"
-```
-
-The answer comes from one statement, `rebac.breadth`, which runs pg_rebac's own check, so the three answers below hold
-unchanged. The relation names its `rebac.tenant`, and each statement requires the session to hold that value: a
-session holding another reads nothing, and one holding none is refused by pg_rebac (`RB400`). On any other pool the
-resolver answers with the list, read in a transaction that sets `rebac.tenant` for it alone.
+The answer comes from one statement, which sets `rebac.tenant` for itself and runs `rebac.breadth`, pg_rebac's own check,
+so the three answers below hold unchanged.
 
 ## Three answers, never confused
 
@@ -56,8 +53,8 @@ resolver answers with the list, read in a transaction that sets `rebac.tenant` f
 | Unavailable (any other `RB503`: a daemon not beating, a schema change being rebuilt, a grant node unavailable or over its cap, a cap, a lookup SpiceDB could not answer) | `PermissionsUnavailable` | fails |
 
 A failed read is a failed tool call, never an empty page. Any other error (a missing `rebac.tenant` is `RB400`) is thrown as
-it came. `rebac.tenant` is set with `set_config(..., true)` inside one transaction per resolution, so a pooled connection
-never carries it to the next read.
+it came. `rebac.tenant` is set with `set_config(..., true)`, local to the statement's own transaction, so a pooled
+connection never carries it to the next read.
 
 `rebac.breadth` runs first: it always runs pg_rebac's check, so a reader who may read nothing is told by that check and
 never by an empty scan. The engine's own vector leg decides its scan from the fenced set it holds; the breadth is not

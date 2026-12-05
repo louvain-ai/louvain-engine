@@ -1,11 +1,13 @@
 /**
- * One search from the terminal: `./engine search [--full-ids] [--question "<question>"] "<words>"`. Prints the ranked
- * documents one a line, the page the tool server returns, ids shortened unless `--full-ids`.
+ * One search from the terminal: `./engine search [--full-ids] [--question "<question>"] [--org <slug>] "<words>"`.
+ * Prints the ranked documents one a line, the page the tool server returns, ids shortened unless `--full-ids`, read in
+ * the org named (the default org when none is).
  */
 
 import type { Engine } from "@louvain/engine";
 import {
   counted,
+  OrgRefused,
   openReading,
   openSearch,
   SEARCH_USAGE,
@@ -17,16 +19,24 @@ import {
 import { openHost } from "@louvain/engine/open-host";
 import { DEFAULT_READER, PluginRefused } from "@louvain/engine-core";
 import { openEngine } from "./engine.js";
+import { orgNamed } from "./orgs-flag.js";
 import { stopOn, usage } from "./stop.js";
 
 const asked = searchArgs(process.argv.slice(2)) ?? usage(SEARCH_USAGE);
 const engine = await openEngine(openHost).catch(stopOn(PluginRefused));
+const orgId = await orgNamed(engine, asked.org).catch(async (err: unknown) => {
+  await engine.close();
+  return stopOn(OrgRefused)(err);
+});
 await printSearch(engine, asked)
   .catch((err: unknown) => failed(engine, err))
   .finally(() => engine.close());
 
 async function printSearch(engine: Engine, asked: SearchArgs) {
-  const page = await openSearch(engine)({
+  const page = await openSearch(
+    engine,
+    orgId,
+  )({
     query: asked.words,
     ...(asked.question ? { question: asked.question } : {}),
   });
@@ -62,5 +72,5 @@ async function failed(engine: Engine, err: unknown) {
 
 /** How many documents the search's reader reads, counted under its fence as the search was. */
 async function loadedCount(engine: Engine): Promise<number> {
-  return (await openReading(engine)(DEFAULT_READER).counts()).documents;
+  return (await openReading(engine)(DEFAULT_READER, orgId).counts()).documents;
 }
