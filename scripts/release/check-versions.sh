@@ -7,7 +7,7 @@ cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 want="${1:?usage: check-versions.sh <version>}"
 status=0
 for manifest in package.json packages/{engine-core,doctext,embeddings,netguard,engine}/package.json \
-                packages/plugins/{engine-pg-rebac,step-redact}/package.json; do
+                packages/plugins/{engine-pg-rebac,step-redact,reader-text,reader-documents}/package.json; do
   have="$(node -p "require('./$manifest').version")"
   if [ "$have" != "$want" ]; then
     echo "$manifest is at $have, not $want" >&2

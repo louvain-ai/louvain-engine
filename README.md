@@ -278,10 +278,11 @@ The engine starts with the two readers, the `folder` and `records` sources, the 
 ## Releases
 
 Every release is on npm: `@louvain/engine-core`, `@louvain/doctext`, `@louvain/embeddings`, `@louvain/netguard`,
-`@louvain/engine`, `@louvain/engine-pg-rebac` and `@louvain/step-redact`, one version for all, and the `louvain-engine`
-launcher. release-please keeps a release pull request from `main`'s conventional commits; merging it tags the release
+`@louvain/engine`, `@louvain/engine-pg-rebac`, `@louvain/step-redact` and the two file readers,
+`@louvain/reader-text` and `@louvain/reader-documents`, one version for all, and the `louvain-engine` launcher. The
+keyword index is on ghcr.io as `ghcr.io/louvain-ai/bm25`, at the same version, for amd64 and arm64, signed with cosign. release-please keeps a release pull request from `main`'s conventional commits; merging it tags the release
 and runs `publish.yml`, which builds the tag, packs each package with pnpm and publishes it in dependency order,
-skipping any version already published. npm's trusted publishing authenticates it, with no token: each package names
+skipping any version already published, and builds the keyword index image on each platform's own runner. npm's trusted publishing authenticates it, with no token: each package names
 this repository, `publish.yml` and the `npm` environment as its trusted publisher, and npm adds a provenance statement
 to every version.
 
