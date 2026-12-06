@@ -40,10 +40,10 @@
     "@louvain/engine-core": "workspace:*"
   },
   "peerDependencies": {
-    "postgres": "^3.4.9"
+    "postgres": "^3.4.10"
   },
   "devDependencies": {
     "@louvain/engine": "workspace:*",
-    "postgres": "^3.4.9"
+    "postgres": "^3.4.10"
   }
 }
