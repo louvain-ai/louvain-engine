@@ -47,9 +47,9 @@
     "@louvain/embeddings": "workspace:*",
     "@louvain/engine-core": "workspace:*",
     "@louvain/netguard": "workspace:*",
-    "@modelcontextprotocol/server": "2.4.0",
-    "lru-cache": "^11.5.3",
-    "postgres": "^3.4.9",
+    "@modelcontextprotocol/server": "2.5.0",
+    "lru-cache": "^11.6.0",
+    "postgres": "^3.4.11",
     "zod": "^4.6.7"
   },
   "devDependencies": {
