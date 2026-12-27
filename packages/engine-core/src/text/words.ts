@@ -43,7 +43,7 @@ function folded(text: string, from = 0, to = text.length): { chars: string; offs
 export function locateQuote(text: string, quote: string, within?: Span): Span | null {
   const from = within?.start ?? 0;
   const to = within?.end ?? text.length;
-  const q = quote.trim().replace(/^["'“”‘’]+|["'“”‘’]+$/g, "");
+  const q = quote.trim().replace(/^["'“”‘’]+|([^"'“”‘’])["'“”‘’]+$/g, "$1");
   if (q.length === 0) return null;
   const exact = text.slice(from, to).indexOf(q);
   if (exact >= 0) return { start: from + exact, end: from + exact + q.length };
