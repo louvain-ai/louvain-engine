@@ -20,6 +20,12 @@ describe("engine-core text helpers", () => {
     assert.equal(locateQuote(text, "Footer", { start: 0, end: 24 }), null);
   });
 
+  it("drops the quote marks around a quote, never one inside it, and finds nothing in marks alone", () => {
+    const text = 'She wrote the "final" draft';
+    assert.deepEqual(locateQuote(text, "“'the \"final\" draft'”"), { start: 10, end: 27 });
+    assert.equal(locateQuote(text, '"“”\'"'), null);
+  });
+
   it("clips text, trims strings, checks objects, and hashes deterministic fingerprints", () => {
     assert.equal(isObject({ a: 1 }), true);
     assert.equal(isObject([1]), false);
