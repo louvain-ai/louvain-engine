@@ -149,10 +149,15 @@ class Orgs:
         for store in stores:
             commit(store)
 
-    def delete(self, ids: list[str]) -> int:
-        """Withdraw entries by id, each from the index its org's directory row names; an id never written is a no-op."""
-        for org, held in self._orgs_of(ids).items():
-            store = self.reading(org)
+    def delete(self, ids: list[str], org: str | None = None) -> int:
+        """Withdraw entries by id, each from the index its org's directory row names; an id never written is a no-op.
+        Named with `org`, the ids also go from that org's index whatever the directory says: a reconcile deletes ids
+        `/entries` listed there, and the directory, durable to the operating system only, may have lost their rows."""
+        by_org = self._orgs_of(ids)
+        if org is not None:
+            by_org[org] = list(dict.fromkeys([*by_org.get(org, []), *ids]))
+        for org_id, held in by_org.items():
+            store = self.reading(org_id)
             if store is not None:
                 delete_docs(store, held)
         with self.entries_lock, self.entries:

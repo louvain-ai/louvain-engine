@@ -5,6 +5,7 @@ import { resolveSource } from "../../read/listing/resolve.js";
 import { records } from "../../read/records/index.js";
 import { instructionLikeField } from "../../store/quarantine.js";
 import { connectionOf } from "./arguments.js";
+import { containersOf } from "./collections.js";
 import { datedAs } from "./dated.js";
 import type { LinkTo } from "./presentation.js";
 import { authorOf } from "./search-hits.js";
@@ -45,16 +46,21 @@ export async function readSourcePage<O extends object = never>(
   // Whatever a search listed opens, whatever its date: the fence admitted this id, so the date ceiling is lifted.
   const read = await records.read(context, scope, { id: resolved.recordId, at: UNDATED });
   if (!read) return NOT_VISIBLE;
-  const readNames = read.summary?.connectionId
-    ? await hooksOf(context).presentation.connectionNames(owner.orgId, owner.principal, [
-        read.summary.connectionId,
-      ])
-    : new Map<string, string>();
+  const [readNames, where] = await Promise.all([
+    read.summary?.connectionId
+      ? hooksOf(context).presentation.connectionNames(owner.orgId, owner.principal, [
+          read.summary.connectionId,
+        ])
+      : Promise.resolve(new Map<string, string>()),
+    containersOf(context, owner, [resolved.documentId]),
+  ]);
+  const collection = where.get(resolved.documentId)?.collection;
   const original = extras.original ? await extras.original(read) : null;
   // The bytes are in the reply: the text the engine read is left out. A link alone keeps the text beside it.
   const held = original !== null && ("content" in original || "contentBase64" in original);
   return {
     ...described(read, readNames, resolved.documentId, hooksOf(context).presentation.linkTo),
+    ...(collection ? { collection } : {}),
     ...(extras.editCopy ? await extras.editCopy(read) : {}),
     ...instructionLikeField(read.instructionLike),
     ...(original ? { original } : {}),

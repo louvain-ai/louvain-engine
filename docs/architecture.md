@@ -57,7 +57,7 @@ what, what none of them does, and how each is checked is the [security model](se
 - `src/readers/`: the bounds every file reader is held to (`src/readers/bounded.ts`) and their registry.
 - `src/text/`: pure text helpers.
 - `src/plugins/`: the built-in plugins that live with the engine: the `vector`, `keyword` and `figures` retrievers,
-  the `folder` and `records` sources, and the `mcp()` surface.
+  the `folder`, `records` and `http` sources, and the `mcp()` surface.
 - `src/config/`: every setting, declared once, with its default and its bounds.
 
 **`packages/cli`**: the commands. `config-file.ts` loads `engine.config.ts` (no file runs the defaults; a file that
@@ -66,7 +66,7 @@ throws stops the start), `defaults.ts` lists what runs when a kind is left out, 
 
 **`packages/plugins`**: one package per plugin, each importing the core and nothing of the engine's (the general
 reader also imports doctext):
-`reader-documents`, `reader-text`, `reranker-sidecar`, `reranker-cohere`, `source-http`. `templates/` holds what
+`reader-documents`, `reader-text`, `reranker-sidecar`, `reranker-cohere`, `step-redact`, `answerer-chat`. `templates/` holds what
 `./engine plugin new` writes a new one from.
 
 **`packages/doctext`**: a file's bytes to its text. Files are hostile input, so it bounds archive members,

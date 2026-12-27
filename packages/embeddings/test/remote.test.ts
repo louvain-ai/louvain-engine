@@ -343,9 +343,9 @@ test("the deployment's endpoints: unset, every lane is plain HTTP that is always
         },
         {
           endpoints: {
-            wakesOnRequest: (url) => url.startsWith("http://query.example"),
+            wakesOnRequest: (url) => new URL(url).hostname === "query.example",
             bulkTransport: (endpoint) =>
-              endpoint.startsWith("http://jobs.example")
+              new URL(endpoint).hostname === "jobs.example"
                 ? async (input) => {
                     jobs.push(input);
                     return {

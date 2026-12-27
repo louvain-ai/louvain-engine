@@ -1,0 +1,41 @@
+{
+  "name": "@louvain/answerer-chat",
+  "version": "0.6.0",
+  "description": "An answerer plugin for Louvain Engine: tool-calling agent over any OpenAI-compatible chat completions endpoint.",
+  "license": "Apache-2.0",
+  "author": "Louvain AI Ltd",
+  "homepage": "https://github.com/louvain-ai/louvain-engine/tree/main/packages/plugins/answerer-chat#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/louvain-ai/louvain-engine.git",
+    "directory": "packages/plugins/answerer-chat"
+  },
+  "bugs": {
+    "url": "https://github.com/louvain-ai/louvain-engine/issues"
+  },
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "node ../../../scripts/clean-dist.mjs && tsc -p tsconfig.json",
+    "test": "node ../../../scripts/run-tests.mjs -- test/*.test.ts",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@louvain/engine-core": "workspace:*",
+    "zod": "^4.6.7"
+  }
+}

@@ -18,8 +18,10 @@ source names a collection and yields items, each with a key and either text or a
 accepts of an item is the engine's (`packages/engine/src/ingest/check-item.ts`). `readers/contract.ts` is the
 contract a file reader is written against.
 
-`host.ts` is the one type a deployment binds: every seam (who may read what, how a record is shown, how a paid call is
-metered, how a work item's effects are committed), each with what happens when nothing is bound.
+`host.ts` and `meter.ts` are what a deployment binds: who may read what (`readableSet`), how sidecars are reached
+(`endpoints`), and how metered tool calls and door ingests are admitted and recorded (`meter`), each optional except
+`readableSet`. `plugins/tool.ts` and `plugins/writing.ts` define the `tool` plugin kind (with write-by-declaration
+`scope: "read" | "write"`) and the `Writing` capability handed to write routes and write-scoped tools.
 
 ```sh
 pnpm --filter @louvain/engine-core test

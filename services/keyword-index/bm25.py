@@ -9,7 +9,7 @@ or a query.
 
 The server is this file, and the one place a setting is read: the index's shape is `bm25_schema.py`, the index on disk
 and its writer `bm25_store.py`, the query and the fence `bm25_query.py`, the tiers of `strategy: "last"` `bm25_last.py`
-and the listing `bm25_listing.py`.
+and the listing and the ids an index holds `bm25_listing.py`.
 """
 
 import json
@@ -21,7 +21,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import analyzer
 import sidecar_auth
 from bm25_last import search_last
-from bm25_listing import ListingUnsupported, listing
+from bm25_listing import EntriesAsk, ListingUnsupported, entries, listing
 from bm25_query import DEFAULT_LIMIT, MAX_LIMIT, FilterUnsupported, search
 from bm25_orgs import Orgs
 from bm25_store import Knobs, _instant
@@ -145,7 +145,11 @@ class Handler(BaseHTTPRequestHandler):
                 if not isinstance(ids, list) or not all(isinstance(i, str) and i for i in ids):
                     self._send(400, {"error": "ids must be a list of non-empty strings"})
                     return
-                self._send(200, {"deleted": ORGS.delete(ids)})
+                org = req.get("org")
+                if org is not None and (not isinstance(org, str) or not org):
+                    self._send(400, {"error": "org must be a non-empty string"})
+                    return
+                self._send(200, {"deleted": ORGS.delete(ids, org)})
             elif self.path == "/delete_org":
                 req = self._body()
                 org = req.get("org")
@@ -156,6 +160,8 @@ class Handler(BaseHTTPRequestHandler):
                 self._send(200, {"deleted": True})
             elif self.path == "/list":
                 self._list(self._body())
+            elif self.path == "/entries":
+                self._entries(EntriesAsk(self._body()))
             elif self.path == "/keys":
                 # The key each text opens with, in the analyzer's own form (`analyzer.lead`): a caller compares keys
                 # here, never in a second implementation of the step. No document is read.
@@ -273,6 +279,20 @@ class Handler(BaseHTTPRequestHandler):
             self._send(200, listing(store, org, [str(c) for c in containers], req))
         except ListingUnsupported:
             self._send(409, {"error": "listing_unsupported"})
+
+    def _entries(self, ask: EntriesAsk) -> None:
+        """`{org, prefix?, after?, limit?}` -> `{ids, next}` (`bm25_listing.py`): an org with no index holds none."""
+        if ask.error:
+            self._send(400, {"error": ask.error})
+            return
+        store = ORGS.reading(ask.org)
+        if store is not None and store.unreadable:
+            self._send(409, {"error": "index_unreadable", "rebuild": True})
+            return
+        if store is None:
+            self._send(200, {"ids": [], "next": None})
+            return
+        self._send(200, entries(store, ask.prefix, ask.after, ask.limit))
 
     def log_message(self, *_args) -> None:
         """Silent: bodies are document text."""

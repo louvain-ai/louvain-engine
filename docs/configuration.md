@@ -32,7 +32,9 @@ command that reads the settings, by name.
 | `LOUVAIN_EMBEDDINGS_CONCURRENCY` | 1 | Batches the embedding sidecar runs at once |
 | `LOUVAIN_EMBEDDINGS_MAX_QUEUE` | 64 | Batches it holds waiting |
 | `LOUVAIN_ENGINE_TOKEN` | a random token the server writes to `.engine/token` | The tool server's read token, at least 32 characters |
-| `LOUVAIN_ENGINE_INGEST_TOKEN` | unset | The HTTP door's token, at least 32 characters and not the read token. It opens `POST /ingest` only when `engine.config.ts` hands it to `http()` |
+| `LOUVAIN_ENGINE_INGEST_TOKEN` | unset | The HTTP door's token, at least 32 characters and not the read token. It opens `POST /ingest` only when `engine.config.ts` hands it to `http()` (or `http()` is paired with `ServerOptions.writerOf`) |
+| `LOUVAIN_INGEST_CONCURRENCY` | 4 | The most concurrent `POST /ingest` runs across organisations |
+| `LOUVAIN_INGEST_MAX_BYTES` | 8388608 (8 MB; at most 64 MB) | The largest `POST /ingest` request body, in bytes |
 | `LOUVAIN_FILE_MAX_BYTES` | 33554432 (32 MB) | The largest file a reader is handed |
 | `LOUVAIN_FILE_MAX_CHARS` | 1000000 | The most text a reader may return |
 | `LOUVAIN_FILE_READ_DEADLINE_MS` | 60000 | How long a reader may take on one file |
@@ -94,19 +96,26 @@ export default defineEngine({
 });
 ```
 
-2. Change a field. `defineEngine` takes seven:
+2. Change a field. `defineEngine` takes ten:
    - **`readers`**: the file readers, in order. A list replaces the defaults, so list `documents()` and `text()` to keep
      them. `readers: []` reads no file. Each shipped reader takes `extensions`, which narrows what it claims:
      `text({ extensions: ["txt"] })` leaves Markdown to another reader.
    - **`sources`**: the ways items come in, `folder()` and `records()` by default. `http({ token })` opens the HTTP
-     door ([Ingest](ingest.md)); a list replaces the defaults, so list the other two to keep them.
+     door for a single operator token, or `http()` with no token opens it for a host's `ServerOptions.writerOf`
+     ([Ingest](ingest.md)); a list replaces the defaults, so list the other two to keep them.
    - **`surfaces`**: what the tool server serves, `mcp()` (the tools at `/mcp`) and `app()` (Search and Ask at
      `/app/`, [The app](app.md)) by default. `surfaces: [mcp()]` serves the tools alone; `surfaces: []` serves nothing
      but the ingest door.
+   - **`steps`**: item steps that transform each item's text before it is kept (such as `redact()`). None by default.
+   - **`tools`**: additional agent tools served beside the built-ins over MCP (`Tool`, [Plugins](plugins.md)). None by
+     default; a `scope: "write"` tool is listed and callable only for a same-org writer.
    - **`reranker`**: one reranker, or `null` for none (the default).
-   - **`answerer`**: the one answerer the app's Ask writes with, or `null` for none (the default when the field is left
-     out): `agent({ model })` over a model such as `anthropic({ model })`, `scripted()`, which needs no model, or one of
-     your own ([Plugins](plugins.md)). With none, Ask says it has no answerer ([The app](app.md)).
+   - **`answerer`**: the one answerer `louvain_ask` and the app's Ask write with, or `null` for none (the default when
+     the field is left out): `agent({ model })`, `scripted()`, which needs no model, or one of your own
+     ([Plugins](plugins.md)). With none, `louvain_ask` is absent and Ask says it has no answerer ([The app](app.md)).
+   - **`check`**: an optional `AnswerCheck` plugin (`AnswerCheck`, [Plugins](plugins.md)), or `null` for none (the
+     default). With none, answers stream unchecked (`checked: false`); with one configured, the engine holds answer text
+     until the answerer finishes and verifies it against the shown documents inside the same deadline.
    - **`settings`**: how the engine searches and serves, key by key (above).
    - **`grants`**: the collections each reader `./engine reader add` made may read, as
      `{ alice: ["handbook"] }`. The engine's own token reads every collection; a reader no grant names reads
@@ -124,7 +133,7 @@ A configuration that fails stops the start with one sentence and exit status 2; 
 | Cause | What the engine says |
 | --- | --- |
 | The file throws | `engine.config.ts:2 could not be loaded: not finished. The engine does not start on its defaults in place of a configuration that failed` |
-| A field that does not exist | `engine.config.ts:2 could not be loaded: a configuration has no "retrievers"; it names readers, reranker, sources, surfaces, answerer, settings, grants. …` |
+| A field that does not exist | `engine.config.ts:2 could not be loaded: a configuration has no "retrievers"; it names readers, reranker, sources, surfaces, steps, tools, answerer, check, settings, grants. …` |
 | A setting that does not exist, or out of range | `engine.config.ts settings.rerank.blend: Too big: expected number to be <=1` |
 | A grant naming something that is not a reader | `engine.config.ts:4 could not be loaded: the configuration's grants name "Alice": a reader's name is lower-case letters, digits, dashes and underscores, at most 64, starting with a letter or digit. …` |
 | A plugin named twice | `engine.config.ts:3 could not be loaded: the configuration's readers names "text" twice. …` |

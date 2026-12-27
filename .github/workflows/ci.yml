@@ -1,7 +1,7 @@
 # The engine's own checks. `check`: install from the lockfile, build the workspace packages, typecheck, lint and test.
 # `stack`: `./engine up` on a clean runner (the Compose services built and started, the schema loaded from
 # db/baseline.sql, the tool server started), the smoke test (packages/engine/scripts/verify-engine-stack.ts) accepting,
-# indexing, searching and reading one document, then `./engine ingest` of the sample corpus and the example agent
+# indexing, searching and reading one document, then `./engine ingest` of the sample corpus and the example agents
 # (examples/agent) calling the tool server over MCP, which fails unless the right document comes first.
 # `database`: Postgres and the keyword index, and the engine's database tests (packages/engine/test/db): what each search answers and
 # the SQL text each read sends, recorded, on a database each test builds from db/baseline.sql.
@@ -114,6 +114,7 @@ jobs:
         working-directory: packages/engine
       - run: ./engine ingest folder --folder examples/sample-corpus
       - run: node --import tsx examples/agent/agent.ts --expect lease-renewal
+      - run: python3 examples/agent/agent.py --expect lease-renewal
       - run: ./engine status
       - if: failure()
         run: ./engine logs

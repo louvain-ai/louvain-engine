@@ -25,6 +25,7 @@
     "db:load": "psql -v ON_ERROR_STOP=1 -1 -f db/baseline.sql \"$DATABASE_URL\""
   },
   "dependencies": {
+    "@louvain/answerer-chat": "workspace:*",
     "@louvain/engine": "workspace:*",
     "@louvain/engine-app": "workspace:*",
     "@louvain/engine-core": "workspace:*",
@@ -33,14 +34,13 @@
     "@louvain/reader-text": "workspace:*",
     "@louvain/reranker-cohere": "workspace:*",
     "@louvain/reranker-sidecar": "workspace:*",
-    "@louvain/source-http": "workspace:*",
-    "postgres": "^3.4.9",
+    "postgres": "^3.4.11",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@biomejs/biome": "2.5.15",
-    "@types/node": "22.20.5",
-    "tsx": "4.23.15",
+    "@types/node": "22.20.8",
+    "tsx": "4.23.16",
     "typescript": "5.9.3"
   },
   "packageManager": "pnpm@10.23.0"

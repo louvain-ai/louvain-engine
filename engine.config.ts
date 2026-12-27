@@ -9,8 +9,7 @@ import { agent, anthropic } from "@louvain/engine-app";
 import { defineEngine } from "@louvain/engine-core";
 // import { sidecar } from "@louvain/reranker-sidecar";
 // import { cohere } from "@louvain/reranker-cohere";
-// import { folder, records } from "@louvain/engine";
-// import { http } from "@louvain/source-http";
+// import { folder, http, records } from "@louvain/engine";
 // import { mcp } from "@louvain/engine";
 
 export default defineEngine({

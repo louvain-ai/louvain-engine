@@ -1,7 +1,7 @@
 # Plugins
 
-**In short:** a plugin adds a file reader, a source, a retriever, a reranker, a surface or the app's answerer. You name
-readers, sources, surfaces, the reranker and the answerer in `engine.config.ts`; retrievers are added in code. Plugins run in the engine's process with its database and tokens, so
+**In short:** a plugin adds a file reader, a source, a retriever, a reranker, a surface, a tool or the app's answerer. You name
+readers, sources, surfaces, tools, the reranker and the answerer in `engine.config.ts`; retrievers are added in code. Plugins run in the engine's process with its database and tokens, so
 read one before you add it.
 
 | Kind | Ships | Chosen in |
@@ -9,14 +9,16 @@ read one before you add it.
 | `fileReader` | `documents`, `text` | `engine.config.ts`, `readers` |
 | `retriever` | `vector`, `keyword`, `figures` | `packages/cli/src/defaults.ts` |
 | `surface` | `mcp` (the tools at `/mcp`), `app` (Search and Ask at `/app/`) | `engine.config.ts`, `surfaces` |
+| `tool` | none by default (your own tools beside the engine's built-ins) | `engine.config.ts`, `tools` |
 | `reranker` | `sidecar`, `cohere` (none runs by default) | `engine.config.ts`, `reranker` |
-| `source` | `folder`, `records`; `http` (the HTTP door, off by default) | `engine.config.ts`, `sources` |
+| `source` | `folder`, `records`, `http` (the HTTP door, off by default) | `engine.config.ts`, `sources` |
 | `answerer` | `agent`, `scripted` (the shipped `engine.config.ts` names `agent`) | `engine.config.ts`, `answerer` |
+| `check` | none by default (an optional `AnswerCheck` verifying answers against shown documents) | `engine.config.ts`, `check` |
 
-The kinds are the keys of `Contracts` in `packages/engine-core/src/plugins/plugin.ts`. The readers, the rerankers and
-the HTTP door are packages under `packages/plugins/` (`reader-documents`, `reader-text`, `reranker-sidecar`,
-`reranker-cohere`, `source-http`); the folder and records sources, the retrievers and `mcp` live in
-`packages/engine/src/plugins/`; `app` and the answerers are the app's, `apps/app`. Each has a README.
+The kinds are the keys of `Contracts` in `packages/engine-core/src/plugins/plugin.ts`. The readers and rerankers are
+packages under `packages/plugins/` (`reader-documents`, `reader-text`, `reranker-sidecar`,
+`reranker-cohere`, `step-redact`, `answerer-chat`); the `folder`, `records` and `http` sources, the retrievers and `mcp` live in
+`packages/engine/src/plugins/`; `app` lives in `apps/app`. Each has a README.
 
 Who may read what is not a plugin kind: it is the host's readable set, bound in code by the entry that builds the
 engine, never named in `engine.config.ts` ([Permissions](permissions.md#the-host)). `packages/plugins/engine-pg-rebac`
@@ -67,9 +69,12 @@ keeps the legs' order and adds `rerank:documents` to `degraded`.
 
 ## Add an answerer
 
-The app's Ask writes with the one answerer `engine.config.ts` names in `answerer` ([The app](app.md)). Two ship:
-`agent({ model })`, the tool loop over a model such as `anthropic({ model })` (its key in `ANTHROPIC_API_KEY`), and
-`scripted()`, which needs no model. `answerer: null` names none, and Ask then says it has no answerer. One of your own:
+The engine's ask flow (`Reading.ask` and the `louvain_ask` MCP tool) writes with the one answerer `engine.config.ts`
+names in `answerer` ([The app](app.md)). When an answerer is ready, `louvain_ask` is listed over MCP (metered by tokens
+through `Host.meter`) and answers strictly from documents shown under the reader's fence; when none is ready,
+`louvain_ask` is absent. An optional `check` plugin (`AnswerCheck`) verifies each answer against the shown documents
+inside `settings.server.askDeadlineMs` (default 120 s); with none configured, answers report `checked: false`. Two
+answerers ship: `agent({ model })` and `scripted()`, which needs no model. `answerer: null` names none. One of your own:
 
 ```ts
 // engine.config.ts
@@ -276,9 +281,36 @@ revision, so changing the redactor reads the collection again under it on the ne
 contract `Step` (id, version, fingerprint, config, run); a step plugin starts as a step and its settings, and the
 engine binds the two (`itemStep`).
 
+## Add a tool
+
+A tool plugin adds an agent tool beside the engine's built-ins (`tools` in `engine.config.ts`). Its arguments are a zod
+object schema that the engine serves as JSON Schema on `tools/list` and parses before `run`; a name clash with a
+built-in or another tool stops the start (`ToolClash`).
+
+```ts
+// packages/engine-core/src/plugins/tool.ts
+export type Tool = {
+  readonly name: string;          // ^[a-z][a-z0-9_]{0,63}$
+  readonly title: string;
+  readonly description: string;
+  readonly args: z.ZodObject;
+  readonly metered?: "call" | "tokens";
+  readonly scope?: "read" | "write";
+  run(args: unknown, call: { readonly viewer: Viewer; readonly writing?: Writing; readonly signal: AbortSignal }): Promise<{ readonly [field: string]: unknown }>;
+};
+```
+
+- **Write is declared, never default.** A tool defaults to `scope: "read"`, and the engine derives `readOnlyHint` from
+  `scope`. A `scope: "write"` tool is listed and runnable only when the request's bearer resolves as both a reader
+  (`readerOf`) and a writer (`writerOf`) in the same org, receiving that `Writing` capability. A read-only caller never
+  sees a write tool and receives the same unknown-tool refusal if it calls one by name; read tools never receive
+  `writing`.
+- **Metering.** A tool declaring `metered` asks `Host.meter.admit` before running and reports `Host.meter.spent` after;
+  `metered` is stripped before `tools/list` goes on the MCP wire.
+
 ## Add a source
 
-A source is how a system of yours becomes a collection. Copy `packages/plugins/source-http/src/index.ts`: a
+A source is how a system of yours becomes a collection. Copy `packages/engine/src/plugins/source-http/index.ts`: a
 source is one factory whose `request` is the schema of what a run asks for and whose `open` returns the listing:
 
 ```ts
@@ -331,8 +363,8 @@ ship.
 - **`fetch`** is the only network a source is handed: HTTPS to a public address, no header but `accept`, the body read
   under a bound. A source never writes, never decides what is removed and never reads a file's bytes; the engine
   checks every item again, whoever wrote the source.
-- **`door`**: a source that takes items over the server's `POST /ingest` returns `door: { token }` beside `open`, as
-  `http` does. The server has one door.
+- **`door`**: a source that takes items over the server's `POST /ingest` returns `door: { token }` (operator token) or
+  `door: {}` (admitted through `ServerOptions.writerOf`) beside `open`, as `http` does. The server has one door.
 
 ## Write your own
 

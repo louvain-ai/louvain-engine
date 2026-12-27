@@ -1,4 +1,4 @@
-import { isObject, str } from "./words.js";
+import { isObject, str } from "@louvain/engine-core";
 
 /**
  * What kind of record this is, by what it says of itself: its presentation first, then its listing's type

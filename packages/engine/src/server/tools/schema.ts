@@ -94,6 +94,7 @@ const SEARCH_PAGING = {
 const SEARCH = {
   name: "louvain_search_sources",
   title: "Search the loaded documents",
+  metered: "call" as const,
   description:
     "Find documents in what was loaded into this engine, by meaning and by words together, and get back a ranked list of DOCUMENTS: each with its `id`, title, `kind`, date, `container` (the folder it was loaded from: `id` and `name`) and the passage that matched best. Use it to find which documents talk about something; then open the ones that matter whole with louvain_read_source by their `id`. The query may describe what you want rather than quote it. " +
     "`sources` holds only the documents that match the search; `looselyRelated` holds the nearest ones that do not, which are not evidence and must never be cited as support. When `matched` is false, nothing loaded covers the search: say the documents do not cover it rather than answering from the loosely related ones; a search holding no word the documents or the language model know (a GUID, a keyboard run) returns no documents at all, and one that only names things (a ticket key, a figure) returns only the documents holding what it names. Each document's `match` says why it was placed: `words` (its best passage holds one of the search's words; an identifier such as a ticket key or a GUID is one word, never its pieces) and `meaning` (how close that passage is in meaning, 0 to 1, or null when not measured), which is a ranking signal, not a confidence score; `exact: true` when the document IS what the search names (its key, typed with or without the hyphen, its whole title, its id or its URL), and such a document leads the page, the documents mentioning that key next; `relevance` (present when a reranker read the search and the document together: how well it answers the search, 0 to 1; at or above the reranker's measured cut-off the document matches); `ranks`, its place in the keyword search (`words`) and the meaning search (`meaning`) before the two were combined, null where that search did not find it; and `by`, the strongest reason it matched (`exact`, `words`, `relevance` or `meaning`, in that order). A reranker scores an answer worded differently from the search low, so a low `relevance` beside `by: \"meaning\"` is still a match. A `degraded` entry `rerank:documents` means the reranker did not answer and the page is ranked without it. A folder listed with an empty `query` carries none of these. " +
@@ -175,6 +176,7 @@ export function listedTools(asked: Asked): ReturnType<Reading["tools"]> {
     description: t.description,
     inputSchema: inputSchemaOf(t.args(asked)),
     annotations: { title: t.title, ...READ_ONLY },
+    ...("metered" in t ? { metered: t.metered } : {}),
   }));
 }
 
@@ -184,7 +186,7 @@ export function openToolArgs(name: string, asked: Asked): z.ZodObject | undefine
 }
 
 /** The JSON Schema a client is served: zod's own, less the draft URI and the date patterns its `format` already says. */
-function inputSchemaOf(args: z.ZodObject): { type: "object"; [field: string]: unknown } {
+export function inputSchemaOf(args: z.ZodObject): { type: "object"; [field: string]: unknown } {
   const { $schema: _draft, ...schema } = z.toJSONSchema(args, {
     io: "input",
     override: ({ jsonSchema }) => {

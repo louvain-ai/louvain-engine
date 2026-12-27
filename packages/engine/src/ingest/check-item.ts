@@ -27,6 +27,12 @@ function brokenRule(item: IngestItem): [string, string] | null {
   for (const [field, value] of Object.entries(item))
     if (typeof value === "string" && !isWellFormedText(value))
       return [field, "holds a broken character or a NUL, which cannot be stored"];
+  if ("file" in item && typeof item.file === "object") {
+    if (!isWellFormedText(item.file.name))
+      return ["file.name", "holds a broken character or a NUL, which cannot be stored"];
+    if (!isWellFormedText(item.file.base64))
+      return ["file.base64", "holds a broken character or a NUL, which cannot be stored"];
+  }
   if (item.key !== item.key.trim()) return ["key", "a key may not start or end with whitespace"];
   if ("revision" in item && item.revision?.includes("#"))
     return ["revision", "a revision may not contain #"];

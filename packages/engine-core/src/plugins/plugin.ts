@@ -1,5 +1,6 @@
 import { prettifyError, type z } from "zod";
 import type { Answerer } from "../ask/answerer.js";
+import type { AnswerCheck } from "../ask/check.js";
 import type { Source } from "../ingest/source.js";
 import type { FileReader } from "../readers/contract.js";
 import type { Reranker } from "../search/reranker.js";
@@ -7,6 +8,7 @@ import type { Retriever } from "../search/retriever.js";
 import type { StepPlugin } from "../steps/item-step.js";
 import type { NotReady } from "./kinds.js";
 import type { Surface } from "./surface.js";
+import type { Tool } from "./tool.js";
 
 /**
  * What a plugin of each kind is. A plugin adds a capability, and the engine's configuration names the ones that run.
@@ -18,8 +20,10 @@ export type Contracts = {
   reranker: Reranker;
   source: Source;
   answerer: Answerer;
+  check: AnswerCheck;
   surface: Surface;
   step: StepPlugin;
+  tool: Tool;
 };
 
 /**

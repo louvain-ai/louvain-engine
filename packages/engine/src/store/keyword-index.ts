@@ -20,11 +20,13 @@ import { config } from "../config/engine.js";
 import { environment } from "../config/environment.js";
 import { sidecarAuthHeaders } from "../config/sidecar-auth.js";
 import type { Bm25Doc } from "./keyword-document.js";
-
-type Bm25Settings = {
-  endpoint: string | undefined;
-  timeoutMs: number;
-};
+import {
+  type Bm25Entries,
+  type Bm25EntriesPage,
+  type Bm25Settings,
+  entries,
+  post,
+} from "./keyword-transport.js";
 
 /** An endpoint's settings, read through the one environment reader (`config/environment.ts`) on its first call. */
 const readSettings = (): Bm25Settings => ({
@@ -84,19 +86,6 @@ async function search(s: Bm25Settings, args: Bm25SearchArgs): Promise<Bm25Hit[]>
   return data.hits as Bm25Hit[];
 }
 
-/** POSTs `body` to the sidecar's `path` and reads its JSON; throws when unconfigured and on any non-2xx. */
-async function post<T>(s: Bm25Settings, path: string, body: unknown): Promise<T> {
-  if (!s.endpoint) throw new Error(`bm25 ${path}: LOUVAIN_BM25_URL is not configured`);
-  const res = await fetch(`${s.endpoint.replace(/\/$/, "")}/${path}`, {
-    method: "POST",
-    headers: { "content-type": "application/json", ...sidecarAuthHeaders() },
-    body: JSON.stringify(body),
-    signal: AbortSignal.timeout(s.timeoutMs),
-  });
-  if (!res.ok) throw new Error(`bm25 ${path} ${res.status}`);
-  return (await res.json()) as T;
-}
-
 /**
  * Upsert a batch into the sidecar's index. `commit` defaults to true, like
  * the sidecar's own default: a caller that wants to stream many batches
@@ -151,9 +140,13 @@ async function durably(
  * but the index is meant to MIRROR `event_log`, not to remember what it once
  * held. Throws like `bm25Index`, for the same reason.
  */
-async function remove(s: Bm25Settings, ids: string[]): Promise<{ deleted: number }> {
+async function remove(
+  s: Bm25Settings,
+  ids: string[],
+  orgId?: string,
+): Promise<{ deleted: number }> {
   if (ids.length === 0 && s.endpoint) return { deleted: 0 };
-  return post(s, "delete", { ids });
+  return post(s, "delete", { ids, ...(orgId ? { org: orgId } : {}) });
 }
 
 /**
@@ -209,7 +202,10 @@ export type Bm25Endpoint = {
   /** Resolves once a commit that STARTED after this call has landed, to the boot id of the process that committed. */
   groupCommit(): Promise<string | undefined>;
   indexDurably(docs: Bm25Doc[]): Promise<void>;
-  withdraw(ids: string[]): Promise<{ deleted: number }>;
+  /** Withdraw entries by id; naming the org also reaches one the sidecar's directory of entries lost (a reconcile). */
+  withdraw(ids: string[], orgId?: string): Promise<{ deleted: number }>;
+  /** The ids an org's index holds, a page at a time (`entries`): a reconcile's, never a reader's. */
+  entries(orgId: string, page?: Bm25EntriesPage): Promise<Bm25Entries>;
   withdrawOrg(orgId: string): Promise<{ deleted: boolean }>;
   health(): Promise<{ configured: boolean; ok: boolean; reason?: string }>;
 };
@@ -266,7 +262,8 @@ export function bm25Endpoint(): Bm25Endpoint {
     // Commit what the writer holds: an empty add with `commit: true`, resolving to the sidecar's boot id.
     groupCommit: groupCommits(async () => (await index(settings(), [], true)).boot),
     indexDurably: (docs) => durably(endpoint, docs),
-    withdraw: (ids) => remove(settings(), ids),
+    withdraw: (ids, orgId) => remove(settings(), ids, orgId),
+    entries: (orgId, page) => entries(settings(), orgId, page),
     withdrawOrg: (orgId) => removeOrg(settings(), orgId),
     health: () => health(settings()),
   };
@@ -288,7 +285,8 @@ export const bm25: Bm25Endpoint = {
   index: (docs, commit) => doorEndpoint().index(docs, commit),
   groupCommit: () => doorEndpoint().groupCommit(),
   indexDurably: (docs) => doorEndpoint().indexDurably(docs),
-  withdraw: (ids) => doorEndpoint().withdraw(ids),
+  withdraw: (ids, orgId) => doorEndpoint().withdraw(ids, orgId),
+  entries: (orgId, page) => doorEndpoint().entries(orgId, page),
   withdrawOrg: (orgId) => doorEndpoint().withdrawOrg(orgId),
   health: () => doorEndpoint().health(),
 };

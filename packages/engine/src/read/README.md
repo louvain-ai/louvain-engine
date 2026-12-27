@@ -28,6 +28,13 @@ default reader reads the collections the `readable_container` table holds for it
 (`../store/readable-rows.ts`); a named reader reads those of the collections its grant names; anyone else reads
 nothing. Nothing binds it: each entry builds its engine with the host, and every read is handed the engine's context.
 
+A layer built on the engine that writes its own fenced reads takes these from four named entry points:
+`@louvain/engine/fence` (the fence, predicate, read context, store handle and versions), `@louvain/engine/search`
+(passage search, legs, embeddings and keyword index), `@louvain/engine/records` (whole revisions, windows,
+conversations and precision), and `@louvain/engine/ask` (ask deadline, abort and phase context); pure text helpers live
+in `@louvain/engine-core`. None opens anything while it loads, as the main door does, and the engine imports nothing
+above it.
+
 ## Search
 
 `passages/search.ts` holds `searchPassages`, which runs the search legs and fuses them:

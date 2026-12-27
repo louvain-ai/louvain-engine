@@ -5,7 +5,7 @@
 -- plan on Postgres 17: Nested Loop (Nested Loop (Nested Loop (Nested Loop (Hash Join (Seq Scan on source_revision, Hash > Seq Scan on source_document), Index Scan on event_log using event_log_pkey), Index Scan on event_log using event_log_pkey), Index Only Scan on readable_container using readable_container_pkey), Index Only Scan on readable_container using readable_container_pkey)
 
 
-      select d.id, ce.container
+      select d.id, ce.container, d.connector, d.workspace
       from source_revision r join source_document d on d.id = r.source_id
   join event_log e on e.id = r.event_id
   join event_log ce on ce.id = d.current_event_id

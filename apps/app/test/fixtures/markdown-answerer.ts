@@ -1,7 +1,6 @@
 import { setTimeout as wait } from "node:timers/promises";
-import { definePlugin } from "@louvain/engine-core";
+import { type AnswerEvent, type BoundTool, definePlugin } from "@louvain/engine-core";
 import { z } from "zod";
-import type { AnswerEvent, BoundTool } from "../../src/ask/answerer.js";
 
 /**
  * A test answerer that writes markdown, for the page's checks and pictures: it searches for the question, reads the

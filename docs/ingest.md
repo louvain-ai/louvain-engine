@@ -155,13 +155,22 @@ ingesting rm.jsonl into "tickets"
 - A revision replaced or removed is kept as a tombstone for 90 days; sending it again is refused unless it states a
   later `updated`. To add back exactly what you removed, send it with a later `updated`.
 
+### List loaded records
+
+Operators embedding `@louvain/engine` can page loaded records in key order (`(collection, key)`) with
+`listRecords(engine, { orgId, collection?, after?, limit?, text? })`, which returns
+`{ records: [{ collection, key, title, kind, bytes, loadedAt, text? }], next }` in one SQL statement per page.
+Withdrawn records are absent, and `text` is transferred only when `text: true`. Search, lookup, and read tool results
+also include `collection` for every document loaded into a collection.
+
 ## Send records over HTTP
 
-1. Set **`LOUVAIN_ENGINE_INGEST_TOKEN`** in `.env`: at least 32 characters, and not the read token.
-2. In **`engine.config.ts`**, uncomment the three source imports and the `sources` line. It names the folder and
-   records sources too, since a configuration's list replaces the defaults: `sources: [folder(), records(),
-   http({ token: process.env.LOUVAIN_ENGINE_INGEST_TOKEN })]`. Without that line the door stays shut, whatever `.env`
-   holds.
+1. Set **`LOUVAIN_ENGINE_INGEST_TOKEN`** in `.env`: at least 32 characters, and not the read token. (A host that issues
+   write keys at runtime instead passes `writerOf` to `startToolServer` and configures `http()` with no token.)
+2. In **`engine.config.ts`**, uncomment the `folder, http, records` import from `@louvain/engine` and the `sources`
+   line. It names the folder and records sources too, since a configuration's list replaces the defaults:
+   `sources: [folder(), records(), http({ token: process.env.LOUVAIN_ENGINE_INGEST_TOKEN })]`. Without that line the
+   door stays shut, whatever `.env` holds.
 3. Run **`./engine down`**, then **`./engine up`**.
 4. POST a collection and its items to **`/ingest`** with that token. Passing the header on standard input keeps the
    token out of the process list.
@@ -170,7 +179,7 @@ ingesting rm.jsonl into "tickets"
 $ printf 'Authorization: Bearer %s\n' "$LOUVAIN_ENGINE_INGEST_TOKEN" | curl -s -H @- -H 'content-type: application/json' \
     -d '{"collection":"desk","items":[{"key":"D-1","title":"Desk booking","text":"Desks on floor 3 are booked through the facilities desk."}]}' \
     http://127.0.0.1:8080/ingest
-{"collection":"desk","changed":{"added":1,"updated":0,"moved":0,"removed":0,"unchanged":0},"items":[{"key":"D-1","change":"added"}]}
+{"collection":"desk","changed":{"added":1,"updated":0,"moved":0,"removed":0,"unchanged":0},"containers":["ingest/desk/_"],"items":[{"key":"D-1","change":"added"}]}
 ```
 
 Each item is answered on its own. The read token, a collection another source fills, and a body that is not a
@@ -190,8 +199,18 @@ collection and its items are refused:
 → 400 {"error":"invalid_request","message":"items: Invalid input: expected array, received undefined"}
 ```
 
-A request is at most 8 MB and 500 items, and one is taken at a time (another is answered 429). The door never reads a
-file an item names. Items carry only content: no caller can send a permission, a membership or facts.
+A request is at most 8 MB by default (configurable up to 64 MB via `LOUVAIN_INGEST_MAX_BYTES`) and 500 items, serialised per organisation under a server-wide concurrency cap
+(`LOUVAIN_INGEST_CONCURRENCY`, default 4; a second concurrent ingest for the same org or past the cap is answered 429).
+An item may carry an in-memory file as `"file": { "name": "q3.pdf", "base64": "…" }` (a bare file name without
+separators): its decoded length is checked against `LOUVAIN_FILE_MAX_BYTES` before decoding and read through the
+configured file readers (`readers`), with any refusal reported as that item's `{ key, skipped, reader? }` outcome. A
+string path in `"file"` is still never read from the server's disk.
+A host writer scoped to specific collections receives 403 `collection_refused` for any other collection before any
+write. When `Host.meter` is bound, content-carrying items are admitted before writing (402 on refusal) and counted by
+`added + updated` after; a batch of withdrawals alone bypasses the meter completely (never refused or counted), and
+withdrawals in a mixed batch are never counted. If `ServerOptions.ingested` is given, it is awaited
+after commit before answering (a throw returns 500 `filing_failed`). The door never reads a file path on disk. Items
+carry only content: no caller can send a permission, a membership or facts.
 
 ## Write a source of your own
 

@@ -2,10 +2,10 @@ import { definePlugin, itemOf, source } from "@louvain/engine-core";
 import { z } from "zod";
 
 /**
- * The HTTP door: `POST /ingest` on the tool server, `{ "collection": …, "items": [ … ] }`, with its own token. It is
- * open only when a configuration names this source, and the token is no one else's: never the read token agents hold.
- * A request lists only what it sends, so it removes only an item marked `removed`; each item is checked on its own and
- * answered on its own.
+ * The HTTP door: `POST /ingest` on the tool server, `{ "collection": …, "items": [ … ] }`. It is open only when a
+ * configuration names this source: `http({ token })` admits the operator's one writer (default org, any collection),
+ * while `http()` with no token admits only writers resolved by the host's `writerOf`. A request lists only what it
+ * sends, so it removes only an item marked `removed`; each item is checked on its own and answered on its own.
  *
  *   sources: [folder(), records(), http({ token: process.env.LOUVAIN_ENGINE_INGEST_TOKEN })]
  */
@@ -15,9 +15,10 @@ const MAX_REQUEST_ITEMS = 500;
 
 const DoorSettings = z.object({
   token: z
-    .string({ error: "the ingest door opens only with its own token: http({ token: … })" })
+    .string({ error: "the ingest door's token must be text" })
     .trim()
-    .min(32, "the ingest door's token is at least 32 characters"),
+    .min(32, "the ingest door's token is at least 32 characters")
+    .optional(),
 });
 
 const Request = z.strictObject({
@@ -32,7 +33,7 @@ export const http = definePlugin({
   create: ({ token }) =>
     source({
       request: Request,
-      door: { token },
+      door: token === undefined ? {} : { token },
       open: ({ collection, items }) => ({
         collection,
         origin: "http",

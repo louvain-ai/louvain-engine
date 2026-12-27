@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { classifyFile, extractText } from "../src/index.js";
 import { tidy } from "../src/plain.js";
+import { SLIDE_NUMBER } from "../src/zip-slide-order.js";
 import {
   makeDocx,
   makeEpub,
@@ -73,6 +74,14 @@ test("xlsx: every sheet, named, with cached values and never a formula", async (
   assert.ok(result.text.includes("Notice period\t90"), "a row stays one line");
   assert.ok(!result.text.includes("B3*2"), "a formula is not a fact anybody stated");
   assert.ok(result.text.includes("180"), "its cached value is");
+});
+
+test("a part's number is read from its last digits, and a long run of digits costs one pass", () => {
+  assert.equal(SLIDE_NUMBER.exec("ppt/slides/slide12.xml")?.[1], "12");
+  assert.equal(SLIDE_NUMBER.exec("7.xml")?.[1], "7");
+  assert.equal(SLIDE_NUMBER.exec("ppt/slides/slide.xml"), null);
+  // Matched from every digit, this input is some 10^12 steps and the test never ends.
+  assert.equal(SLIDE_NUMBER.exec(`slide${"0".repeat(2_000_000)}x`), null);
 });
 
 test("pptx: slides in order, with the speaker notes", async () => {

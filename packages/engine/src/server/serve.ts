@@ -10,6 +10,7 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { type Reading, type Started, withDeadline } from "@louvain/engine-core";
+import { ASK_TOOL_NAME } from "../ask/tool.js";
 import { telemetry } from "../observability/telemetry.js";
 import { browserSessions, SECURITY_HEADERS } from "./browser-session.js";
 import { doorRoutes, type IngestDoor } from "./ingest-route.js";
@@ -18,6 +19,7 @@ import type { ReadingFor } from "./reading.js";
 import { type Answering, admit, respond, signInRoutes } from "./respond.js";
 import { type RouteTable, routeTable } from "./routes.js";
 import { ToolInputError } from "./tools/arguments.js";
+import { type Writers, writersOf } from "./writers.js";
 
 export type ServeSettings = {
   /** The address to listen on: loopback unless the deployment names another (`LOUVAIN_ENGINE_HOST`). */
@@ -29,6 +31,8 @@ export type ServeSettings = {
   token: string;
   /** Which reader each read token reads as, the engine's own among them (`readers.ts`). */
   readers: Readers;
+  /** Which writer each bearer token writes as (`writers.ts`); absent, derived from `door.token` if set. */
+  writers?: Writers | null | undefined;
   /** The source `POST /ingest` opens and its token, or null for no door (`ingest-route.ts`). */
   door: IngestDoor | null;
   /** The origin of a proxy in front, when browsers reach the server through one. */
@@ -69,7 +73,7 @@ export async function serve(
   }
   const answering: Answering = {
     readers: settings.readers,
-    writeToken: settings.door?.token ?? null,
+    writers: settings.writers ?? writersOf(settings.door?.token),
     sessions,
     routes,
     reading: deadlined(reading, settings.toolDeadlineMs),
@@ -111,24 +115,30 @@ export function canonicalPath(url: string | undefined): string | null {
 
 /** Each reader's reading, its tool calls bounded by the deadline (`withinDeadline`). */
 function deadlined(reading: ReadingFor, ms: number): ReadingFor {
-  return (principal, orgId) => {
-    const read = reading(principal, orgId);
+  return (principal, orgId, writing) => {
+    const read = reading(principal, orgId, writing);
     return { ...read, tool: withinDeadline(read.tool, ms) };
   };
 }
 
 /**
- * A tool call past its deadline is the caller's answer, `isError`, never a hung request. The deadline bounds the
- * reply only: the search or read already under way runs on, since its reads take no signal.
+ * A tool call past its deadline is the caller's answer, `isError`, never a hung request. The deadline aborts the
+ * signal handed to plugin tools and bounds the reply; built-in reads already under way run on.
  */
 function withinDeadline(run: Reading["tool"], ms: number): Reading["tool"] {
   const seconds = Math.round(ms / 1000);
-  return (name, args) =>
-    withDeadline(() => run(name, args), ms, {
+  return (name, args, signal) => {
+    // `louvain_ask` enforces its own ask deadline (`settings.server.askDeadlineMs`), not the shorter tool deadline.
+    if (name === ASK_TOOL_NAME) return run(name, args, signal);
+    const timed = new AbortController();
+    const callSignal = signal ? AbortSignal.any([signal, timed.signal]) : timed.signal;
+    return withDeadline(() => run(name, args, callSignal), ms, {
       onTimeout: () => {
+        timed.abort();
         throw new ToolInputError(`That call did not finish within ${seconds} s.`);
       },
     });
+  };
 }
 
 /** One request: who it reads or writes as before its body, the path canonical, the body capped, then `respond`. */

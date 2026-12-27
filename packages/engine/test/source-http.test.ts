@@ -1,14 +1,18 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { http } from "../src/index.js";
+import { http } from "../src/plugins/source-http/index.js";
 
 /**
- * The HTTP door's source: it opens only with a token of its own length, it names that token as its door, and a request
- * becomes its collection and its items, each checked where it was sent and a misspelt field said by name.
+ * The HTTP door's source: its token is optional (`http()` admits via `writerOf`; `http({ token })` requires at least
+ * 32 characters), and a request becomes its collection and its items, each checked where it was sent.
  */
-test("the door needs its own token, of at least 32 characters", () => {
-  assert.throws(() => http({} as never), /opens only with its own token/);
+test("the door's token is optional, and when supplied must be at least 32 characters", async () => {
+  const hostOnly = await http().create();
+  assert.deepEqual(hostOnly.door, {});
+  const emptyObj = await http({}).create();
+  assert.deepEqual(emptyObj.door, {});
   assert.throws(() => http({ token: "short" }), /at least 32 characters/);
+  assert.throws(() => http({ token: "   " }), /at least 32 characters/);
 });
 
 test("a request is its collection and its items, each checked where it was sent", async () => {

@@ -126,7 +126,7 @@ cmd_reader() {
 # in; with none it works in `default`, which the schema makes and nothing removes. Removing one deletes everything
 # loaded into it.
 cmd_org() {
-  [ "$#" -ge 1 ] || die "usage: ./engine org add <slug> | remove <slug> | list"
+  [ "$#" -ge 1 ] || die "usage: ./engine org add <slug> | remove <slug> | list | records [slug]"
   need "$ORG_ENTRY"
   ready_for_entry
   run_ts "$ORG_ENTRY" "$@"

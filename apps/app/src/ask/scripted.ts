@@ -1,7 +1,6 @@
 import { setTimeout as wait } from "node:timers/promises";
-import { definePlugin } from "@louvain/engine-core";
+import { type AnswerEvent, type BoundTool, definePlugin } from "@louvain/engine-core";
 import { z } from "zod";
-import type { AnswerEvent, BoundTool } from "./answerer.js";
 
 /**
  * An answerer with no model, and the example of writing one. Through the same bound tools any answerer gets, it

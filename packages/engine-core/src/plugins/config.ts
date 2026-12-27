@@ -19,8 +19,12 @@ export type EngineConfig = {
   readonly steps?: readonly Plugin<"step">[];
   /** What the tool server serves (`surface.ts`): `mcp()` by default. */
   readonly surfaces?: readonly Plugin<"surface">[];
-  /** One answerer, or `null` for none: the app's Ask then says it has none. */
+  /** Additional tools agents may call beside the engine's own (`tool.ts`). None by default. */
+  readonly tools?: readonly Plugin<"tool">[];
+  /** One answerer, or `null` for none: Ask and `louvain_ask` are then absent or say so. */
   readonly answerer?: Plugin<"answerer"> | null;
+  /** One answer check, or `null` for none: answers then stream unchecked (`checked: false`). */
+  readonly check?: Plugin<"check"> | null;
   /** The engine's own settings, each left out at its default; the engine that runs declares and validates them. */
   readonly settings?: EngineSettings;
   /**
@@ -62,7 +66,9 @@ const FIELDS = {
   sources: "source",
   surfaces: "surface",
   steps: "step",
+  tools: "tool",
   answerer: "answerer",
+  check: "check",
 } as const satisfies {
   [F in Exclude<keyof EngineConfig, DataField>]-?: keyof Contracts;
 };
@@ -122,4 +128,5 @@ function checked<K extends keyof Contracts>(field: string, kind: K, list: readon
 const HOST_BINDINGS = Object.keys({
   readableSet: true,
   endpoints: true,
+  meter: true,
 } satisfies Record<keyof Host, true>);

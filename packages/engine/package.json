@@ -22,6 +22,22 @@
     "./open-host": {
       "types": "./dist/open-host.d.ts",
       "default": "./dist/open-host.js"
+    },
+    "./fence": {
+      "types": "./dist/fence.d.ts",
+      "default": "./dist/fence.js"
+    },
+    "./search": {
+      "types": "./dist/search.d.ts",
+      "default": "./dist/search.js"
+    },
+    "./records": {
+      "types": "./dist/records.d.ts",
+      "default": "./dist/records.js"
+    },
+    "./ask": {
+      "types": "./dist/ask.d.ts",
+      "default": "./dist/ask.js"
     }
   },
   "files": [
@@ -47,9 +63,9 @@
     "@louvain/embeddings": "workspace:*",
     "@louvain/engine-core": "workspace:*",
     "@louvain/netguard": "workspace:*",
-    "@modelcontextprotocol/server": "2.4.0",
-    "lru-cache": "^11.5.3",
-    "postgres": "^3.4.9",
+    "@modelcontextprotocol/server": "2.5.0",
+    "lru-cache": "^11.6.0",
+    "postgres": "^3.4.11",
     "zod": "^4.6.7"
   },
   "devDependencies": {

@@ -3,8 +3,8 @@
 #
 #   docker compose --env-file /dev/null -f docker-compose.yml -f examples/pg-rebac/compose.yml up -d --no-deps rebacd
 #
-# Paths are the engine's repository root's. Both halves are pg_rebac's release 0.3.0: rebacd is its published image,
-# pinned by digest, and the SQL file is the one in its public repository at the v0.3.0 tag's commit
+# Paths are the engine's repository root's. Both halves are pg_rebac's release 0.4.0: rebacd is its published image,
+# pinned by digest, and the SQL file is the one in its public repository at the v0.4.0 tag's commit
 # (PG_REBAC_REF). Bump them together: rebacd must run with its own release's SQL.
 # The SpiceDB key and the lookup token are throwaways for this example, and the in-memory datastore forgets everything
 # when it stops.
@@ -22,7 +22,7 @@ services:
   # Installs pg_rebac's SQL into the engine's database, exactly as on any Postgres 14 or later.
   rebac-schema:
     build:
-      context: https://github.com/louvain-ai/pg_rebac.git#${PG_REBAC_REF:-1824a4f919d800e9e48b77e6ca1b55c502772626}
+      context: https://github.com/louvain-ai/pg_rebac.git#${PG_REBAC_REF:-9a6702d44e1c75113788b2bff549ce3a541a6971}
       dockerfile_inline: |
         FROM pgvector/pgvector:pg17@sha256:b513c48566e4777cd3370451400000c78eda6a08131d68f4c31d4a76f27bd8fd
         COPY sql/rebac.sql /rebac.sql
@@ -32,7 +32,7 @@ services:
     entrypoint: ["psql", "-v", "ON_ERROR_STOP=1", "-q", "-h", "postgres", "-U", "engine", "-d", "engine", "-f", "/rebac.sql"]
 
   rebacd:
-    image: ghcr.io/louvain-ai/rebacd:0.3.0@sha256:17ec4aa7d3d4474002277683096710e0fb8af92f1892877b0d6551bb73624aa7
+    image: ghcr.io/louvain-ai/rebacd:0.4.0@sha256:45219ef0dfb6a3cf4096a6c93e557d4ffdbfd7b511d768e1680b8c09330a9434
     depends_on:
       spicedb: { condition: service_healthy }
     environment:

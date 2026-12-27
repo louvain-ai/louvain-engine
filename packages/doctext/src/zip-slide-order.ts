@@ -2,7 +2,8 @@
 
 // ————— PowerPoint —————
 
-export const SLIDE_NUMBER = /(\d+)\.xml$/;
+/** A part's number, from the start of its digits only: matched from each digit, a long run would cost its square. */
+export const SLIDE_NUMBER = /(?:^|\D)(\d+)\.xml$/;
 
 /**
  * What a person typed is in a text run, `a:t`, and nowhere else. A slide's other elements that hold character data

@@ -1,4 +1,6 @@
+import type { AskEvent } from "../ask/check.js";
 import type { One } from "./registry.js";
+import type { Writing } from "./writing.js";
 
 /**
  * A surface: routes the tool server serves. Each route needs `none`, `read` (the read token, or the browser sign-in
@@ -22,11 +24,11 @@ export type ReadRoute = At & {
   handle(request: Request, read: Reading): Promise<Response>;
 };
 
-/** `maxBodyBytes`: past it the server answers 413 before the route runs. `writer` is who writes, an opaque name. */
+/** `maxBodyBytes`: past it the server answers 413 before the route runs. `write` is who writes, where, and which collections. */
 export type WriteRoute = At & {
   readonly needs: "write";
   readonly maxBodyBytes: number;
-  handle(request: Request, write: { readonly writer: string }): Promise<Response>;
+  handle(request: Request, write: Writing): Promise<Response>;
 };
 
 /** One of the engine's tools as a surface serves it: the schema of its arguments is the one a call is parsed by. */
@@ -36,6 +38,8 @@ type ListedTool = {
   readonly description: string;
   readonly inputSchema: { readonly type: "object"; readonly [field: string]: unknown };
   readonly annotations: { readonly [hint: string]: unknown };
+  /** What a call costs a host that meters (`Host.meter`): one call, or a model's tokens. Absent: free. */
+  readonly metered?: "call" | "tokens";
 };
 
 /** What a read route is handed: the engine's tools, counts and answerer, bound to the reader the server authenticated. */
@@ -46,11 +50,23 @@ export type Reading = {
   readonly answerer: One<"answerer"> | null;
   /** The engine's tools as its settings make them: a surface serves them, and never decides them. */
   tools(): readonly ListedTool[];
-  tool(name: string, args: Record<string, unknown>): Promise<{ readonly [field: string]: unknown }>;
+  tool(
+    name: string,
+    args: Record<string, unknown>,
+    signal?: AbortSignal,
+  ): Promise<{ readonly [field: string]: unknown }>;
   /** What the reader reads, counted; past `SOURCE_COUNT_CAP` documents every figure is a floor and `bounded` says so. */
   counts(): Promise<{
     documents: number;
     collections: { name: string; documents: number }[];
     bounded: boolean;
   }>;
+  /** One question answered as this reader by the configured answerer, under the engine's flow; refused when none is ready. */
+  ask(
+    question: string,
+    o: {
+      readonly history?: readonly { readonly question: string; readonly answer: string }[];
+      readonly signal: AbortSignal;
+    },
+  ): AsyncIterable<AskEvent>;
 };

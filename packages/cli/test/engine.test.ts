@@ -132,7 +132,7 @@ const readerOf = (token: string) => ({
 });
 /** The shipped file with its sources' lines uncommented, as its comment tells a person to. */
 const withDoor = shipped
-  .replace(/^\/\/ (import \{ (?:folder, records|http) \})/gm, "$1")
+  .replace(/^\/\/ (import \{ folder, http, records \})/gm, "$1")
   .replace("  // sources: [", "  sources: [");
 
 /** The configuration loaded with these settings in the environment, then the environment as it was. */
@@ -171,7 +171,12 @@ test("its sources line, uncommented, opens the door with its own token", async (
     IngestDoorRefused,
     "never the read token",
   );
-  await assert.rejects(openWith(withDoor), /opens only with its own token/);
+  const withoutToken = await openWith(withDoor);
+  assert.throws(
+    () => ingestDoor(withoutToken, readerOf(READ)),
+    IngestDoorRefused,
+    "neither token nor writerOf refuses the start",
+  );
   await assert.rejects(openWith(withDoor, { LOUVAIN_ENGINE_INGEST_TOKEN: "short" }), /at least 32/);
 });
 

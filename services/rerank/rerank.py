@@ -174,15 +174,19 @@ def _ensure_loaded() -> None:
         if _model is not None:
             return
         device = _resolve_device()
+        # `use_kernels=False`: transformers would otherwise fetch replacement layers from the hub as the model loads, code
+        # no build pinned.
         if QWEN3:
             tokenizer = AutoTokenizer.from_pretrained(MODEL_NAME, revision=MODEL_REVISION, padding_side="left")
             # float32 unless bfloat16 is asked for, on every device: the same pool, the same order.
             model = AutoModelForCausalLM.from_pretrained(
-                MODEL_NAME, revision=MODEL_REVISION, dtype=getattr(torch, QWEN3_DTYPE)
+                MODEL_NAME, revision=MODEL_REVISION, dtype=getattr(torch, QWEN3_DTYPE), use_kernels=False
             )
         else:
             tokenizer = AutoTokenizer.from_pretrained(MODEL_NAME, revision=MODEL_REVISION)
-            model = AutoModelForSequenceClassification.from_pretrained(MODEL_NAME, revision=MODEL_REVISION)
+            model = AutoModelForSequenceClassification.from_pretrained(
+                MODEL_NAME, revision=MODEL_REVISION, use_kernels=False
+            )
             if device in ("mps", "cuda"):
                 model = model.half()
         model = model.to(device).eval()

@@ -1,7 +1,6 @@
-import type { Viewer } from "@louvain/engine-core";
+import { locateQuote, type Viewer } from "@louvain/engine-core";
 import { telemetry } from "../../observability/telemetry.js";
 import { type Queryable, UUID } from "../../store/sql.js";
-import { locateQuote } from "../../text/words.js";
 import { bounded } from "../bounded.js";
 import { fence, type ReadContext, type Reader } from "../fence.js";
 import { agentWritten, instructionLikeRevisions, labelOf, referenceRead } from "../generated.js";

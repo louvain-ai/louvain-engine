@@ -4,10 +4,14 @@ import type { AddressInfo } from "node:net";
 import { after, before, it } from "node:test";
 import { serve as listen, readerTable } from "@louvain/engine";
 import {
+  AskBusy,
+  type AskEvent,
   createPluginRegistry,
   DEFAULT_READER,
   defineEngine,
+  type One,
   type Plugin,
+  type Reading,
 } from "@louvain/engine-core";
 import { agent, anthropic, scripted } from "../src/ask/plugins.js";
 import { app } from "../src/index.js";
@@ -39,6 +43,56 @@ const tools = {
   }),
 };
 
+/** Stand-in `Reading.ask` over `started`, enforcing one in-flight answer per reader via `AskBusy`. */
+function standInAsk(started: One<"answerer"> | null): (reader: string) => Reading["ask"] {
+  const busy = new Map<string, symbol>();
+  const boundTools = [
+    {
+      name: "search_documents",
+      description: "search",
+      input: { type: "object" },
+      run: async () => ({
+        text: "<<document a1b2c3d4e5 f0>>\nlease-renewal\n\nThe lease renews in September.\n<<end f0>>",
+        shown: [{ ref: "a1b2c3d4e5", title: "lease-renewal" }],
+      }),
+    },
+    {
+      name: "read_document",
+      description: "read",
+      input: { type: "object" },
+      run: async () => ({
+        text: "<<document a1b2c3d4e5 f0>>\nlease-renewal\n\nThe lease renews in September. The landlord offered four per cent.\n<<end f0>>",
+        shown: [{ ref: "a1b2c3d4e5", title: "lease-renewal" }],
+      }),
+    },
+  ];
+  return (reader) => (question, o) => {
+    if (!started?.ready) throw new Error("not ready");
+    if (busy.has(reader)) throw new AskBusy("busy");
+    const mine = Symbol(reader);
+    busy.set(reader, mine);
+    const release = () => {
+      if (busy.get(reader) === mine) busy.delete(reader);
+    };
+    o.signal.addEventListener("abort", release, { once: true });
+    return (async function* (): AsyncGenerator<AskEvent> {
+      try {
+        for await (const e of started.plugin.answer({
+          question,
+          history: o.history ?? [],
+          tools: boundTools,
+          signal: o.signal,
+        })) {
+          yield e.type === "done" ? { ...e, checked: false } : e;
+        }
+      } finally {
+        o.signal.removeEventListener("abort", release);
+        release();
+      }
+    })();
+  };
+}
+
 /** The server with the app its one surface; `answerer` is what `engine.config.ts` names, started, or null for none. */
 async function serve(
   answerer: Plugin<"answerer"> | null,
@@ -46,11 +100,12 @@ async function serve(
 ): Promise<{ server: Server; base: string }> {
   Object.assign(process.env, env);
   const started = (await createPluginRegistry(defineEngine({ answerer }))).one("answerer");
+  const askFor = standInAsk(started);
   const readers = readerTable([{ principal: DEFAULT_READER, token: TOKEN }]);
   const server = await listen(
     { port: 0, toolDeadlineMs: 60_000, token: TOKEN, readers, door: null },
     [{ name: "app", plugin: await app().create() }],
-    () => ({ ...tools, answerer: started }),
+    (reader) => ({ ...tools, answerer: started, ask: askFor(reader) }),
   );
   return { server, base: `http://127.0.0.1:${(server.address() as AddressInfo).port}` };
 }
@@ -106,7 +161,7 @@ it("the app's routes: answers one question at a time per sign-in, and Stop frees
     .trim()
     .split("\n")
     .map((l) => JSON.parse(l));
-  assert.deepEqual(lines.at(-1), { type: "done" });
+  assert.deepEqual(lines.at(-1), { type: "done", checked: false });
 });
 
 it("the app's routes: serves search and status only to a signed-in browser", async () => {

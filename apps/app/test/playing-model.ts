@@ -1,4 +1,4 @@
-import type { AssistantMessage, Message, Model, ModelEvent } from "../src/ask/model.js";
+import type { AssistantMessage, Message, Model, ModelEvent } from "@louvain/answerer-chat";
 
 /** A model for the tests: it plays the turns it is given, and a turn's words may cite what its tools showed it. */
 

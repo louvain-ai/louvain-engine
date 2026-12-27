@@ -12,19 +12,22 @@ import type { Started } from "@louvain/engine-core";
 import { environment } from "../config/environment.js";
 import { serverSettings } from "../config/standalone.js";
 import type { Engine } from "../engine.js";
+import type { IngestSummary } from "../ingest/summary.js";
 import { hooksOf } from "../read/hooks.js";
 import { keywordIndexAbsent } from "../read/keyword/absent.js";
+import { FileReaderConflict } from "../readers/index.js";
 import { missingOrgs, workspaceIdOf } from "../store/tenant.js";
-import type { HostReader } from "./admitted.js";
+import type { HostReader, HostWriter } from "./admitted.js";
 import { type IngestDoor, IngestDoorRefused, ingestDoor } from "./ingest-route.js";
 import { type Readers, readersOf, withHostReaders } from "./readers.js";
 import { openReading } from "./reading.js";
+import { ServerRefused } from "./refused.js";
 import { serve } from "./serve.js";
 import { EngineTokenRefused, engineToken } from "./token.js";
 import type { ToolEngine } from "./tools/run.js";
+import { writersOf } from "./writers.js";
 
-/** A server that cannot start, in the sentence that says why. */
-export class ServerRefused extends Error {}
+export { ServerRefused } from "./refused.js";
 
 /** The server's doors: the engine's own token and every reader's, and the source POST /ingest opens, if any. */
 type Doors = { token: string; from: string; readers: Readers; door: IngestDoor | null };
@@ -41,7 +44,12 @@ export type ServedEngine = ToolEngine & Pick<Engine, "writes">;
  */
 export type ServerOptions = {
   readonly readerOf?: (token: string) => HostReader | null;
+  readonly writerOf?: (token: string) => HostWriter | null;
+  /** Awaited after a door ingest commits, before the caller hears: a host that files containers files them here. */
+  readonly ingested?: (summary: IngestSummary, writer: HostWriter) => Promise<void>;
   readonly orgs?: readonly string[];
+  readonly host?: string;
+  readonly port?: number;
 };
 
 /** The tool server for this engine, its token kept in `state` (the install's `.engine/`, or a profile's). */
@@ -51,7 +59,10 @@ export async function startToolServer(
   options: ServerOptions = {},
 ): Promise<Server> {
   const { plugins } = engine;
-  const { host, port, toolDeadlineMs } = serverSettings(engine.settings);
+  const configured = serverSettings(engine.settings);
+  const host = options.host ?? configured.host;
+  const port = options.port ?? configured.port;
+  const { toolDeadlineMs } = configured;
   const doors = openDoors(engine, state, options);
   // The engine's cursors are sealed under a key its token makes, so a cursor this server issued outlives a restart.
   hooksOf(engine.context).presentation.keyCursorsFrom?.(doors.token);
@@ -59,8 +70,9 @@ export async function startToolServer(
   await orgsServed(engine, options.orgs ?? []);
   const publicOrigin = environment("LOUVAIN_ENGINE_PUBLIC_ORIGIN")?.trim() || undefined;
   const { token, readers, door } = doors;
+  const writers = writersOf(door?.token, options.writerOf);
   const surfaces = plugins.list("surface");
-  const settings = { host, port, toolDeadlineMs, token, readers, door, publicOrigin };
+  const settings = { host, port, toolDeadlineMs, token, readers, writers, door, publicOrigin };
   const server = await serve(settings, surfaces, openReading(engine));
   sayWhere(port, doors, surfaces);
   keywordIndexAbsent(engine.context);
@@ -84,10 +96,21 @@ function openDoors(engine: ServedEngine, state: string, options: ServerOptions):
       file: join(state, "token"),
     });
     const readers = withHostReaders(readersOf(state, token), options.readerOf);
-    return { token, from, readers, door: ingestDoor(engine, readers) };
+    const door = ingestDoor(engine, readers, {
+      ...(options.writerOf ? { writerOf: options.writerOf } : {}),
+      ...(options.ingested ? { ingested: options.ingested } : {}),
+    });
+    return { token, from, readers, door };
   } catch (err) {
     const unreadable = err instanceof Error && "code" in err;
-    if (!(err instanceof EngineTokenRefused || err instanceof IngestDoorRefused || unreadable))
+    if (
+      !(
+        err instanceof EngineTokenRefused ||
+        err instanceof IngestDoorRefused ||
+        err instanceof FileReaderConflict ||
+        unreadable
+      )
+    )
       throw err;
     throw new ServerRefused(`Louvain Engine did not start. ${err.message}`);
   }
@@ -113,7 +136,11 @@ function sayWhere(port: number, doors: Doors, surfaces: readonly Started<"surfac
       `It also reads as ${named.join(", ")}, each with a token of its own (./engine reader list).`,
     );
   if (doors.door)
-    console.log(`It takes items at ${base}/ingest, with the "${doors.door.name}" source's token.`);
+    console.log(
+      doors.door.token !== undefined
+        ? `It takes items at ${base}/ingest, with the "${doors.door.name}" source's token.`
+        : `It takes items at ${base}/ingest, through the host's writerOf.`,
+    );
   for (const { name, plugin } of surfaces) {
     const [first] = plugin.routes;
     if (first?.needs === "none" && first.method === "GET")

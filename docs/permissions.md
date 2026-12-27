@@ -157,6 +157,15 @@ workspaces from one database names the org itself, and the engine never decides 
 - **Name the org per ingest.** `ingestFrom(writes, source, { …, orgId })` loads into that org; an org the database does
   not hold is refused before anything is written. `reindexKeywords(writes, orgId)` rebuilds that org's keyword entries
   and leaves the others alone.
+- **Keyed writes per org and collection.** `startToolServer(engine, state, { writerOf, ingested, host, port })`:
+  `writerOf(token)` answers a `HostWriter` (`principal`, optional `orgId`, and `collections: string[] | "any"`). With
+  `http()` in `sources`, `POST /ingest` admits the configured door token first (default org, any collection) and then
+  `writerOf`, enforces `collections` before writing (403 `collection_refused`), serialises ingests per org under
+  `LOUVAIN_INGEST_CONCURRENCY`, and awaits `ingested(summary, writer)` before answering. On MCP, a `scope: "write"`
+  tool plugin is listed and callable only when the bearer resolves as both a reader and a writer in the same org.
+- **Metering.** `Host.meter` (`admit` before, `spent` after) gates spend on metered tools (`louvain_search_sources` and
+  any tool declaring `metered`) and on content-carrying door ingests. Metering gates spend, never sight: a refusal
+  answers with the host's sentence (402 on `/ingest`, `isError` over MCP), and withdrawals are never refused or counted.
 - **Check the orgs at start.** `startToolServer(engine, state, { orgs })` refuses to start when an org it is asked to
   serve is not in the database, naming it.
 
@@ -195,8 +204,8 @@ This is defence in depth, not a sandbox: a retriever runs in the engine's proces
 - The tool server listens on `127.0.0.1` only, and every request needs a reader's bearer token, at least 32
   characters, matched in constant time against every reader's token with no early exit. A request reads as the reader
   whose token it carries, and as nobody else.
-- `POST /ingest` is off unless its own token is set, and that token may not be any reader's, so an agent's token
-  never writes. A request is at most 8 MB and 500 items and never names a file the server reads.
+- `POST /ingest` is off unless `http()` is named in `sources` with either its own token (`http({ token })`, never any
+  reader's token) or a host `writerOf`. A request is at most 8 MB and 500 items and never reads a file path on disk.
 - A tool passes on only the arguments it declares.
 - The app signs in with a reader's token, matched the same way, and answers with an httpOnly, `SameSite=Strict`
   cookie signed with a key made from the engine's own token. The cookie carries a random id; which reader it reads as

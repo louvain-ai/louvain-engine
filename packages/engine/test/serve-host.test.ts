@@ -24,6 +24,9 @@ const reading = () => ({
   tool: async () => ({}),
   counts: async () => ({ documents: 0, collections: [], bounded: false }),
   answerer: null,
+  ask: () => {
+    throw new Error("no answerer configured");
+  },
 });
 
 async function listensOn(host?: string): Promise<string> {
