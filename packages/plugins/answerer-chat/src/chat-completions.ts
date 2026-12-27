@@ -121,12 +121,19 @@ async function* postTurn(
   yield* parseJsonReply((await res.json()) as WireCompletion);
 }
 
+/** One pass from the end, however many slashes the address holds. */
+function withoutTrailingSlashes(url: string): string {
+  let end = url.length;
+  while (end > 0 && url[end - 1] === "/") end--;
+  return url.slice(0, end);
+}
+
 /** Creates a `Model` speaking `POST {baseUrl}/chat/completions` for use with `agent({ model })`. */
 export function chatCompletions(options: ChatOptions): Model {
   const parsed = OPTIONS.parse(options);
   const cfg = {
     // one-def-ok: model-callers standalone OpenAI-compatible answerer plugin
-    endpoint: `${parsed.baseUrl.replace(/\/+$/, "")}/chat/completions`,
+    endpoint: `${withoutTrailingSlashes(parsed.baseUrl)}/chat/completions`,
     model: parsed.model,
     maxTokens: parsed.maxTokens,
   };

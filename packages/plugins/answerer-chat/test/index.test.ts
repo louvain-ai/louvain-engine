@@ -128,7 +128,8 @@ describe("@louvain/answerer-chat", () => {
       },
       async (baseUrl, requests) => {
         const started = await agent({
-          model: chatCompletions({ baseUrl, model: "local-test-model" }),
+          // Slashes at the address's end are dropped, so the request below is still /v1/chat/completions.
+          model: chatCompletions({ baseUrl: `${baseUrl}//`, model: "local-test-model" }),
         }).create();
         assert.ok(!isNotReady(started));
         const events = await collect(started, "When does the workshop close?");
