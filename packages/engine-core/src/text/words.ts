@@ -1,12 +1,10 @@
 import { createHash } from "node:crypto";
-import type { Span } from "@louvain/engine-core";
+import type { Span } from "../record-view.js";
 
 /**
- * Small pure helpers every mailbox package shares: finding a model's quote in the record, comparing
- * names and values, reading dates, and reading a model's JSON reply without trusting it.
+ * Small pure text helpers: finding a quote inside a record's text, type guards, clipping, and hashing a step's
+ * fingerprint. No I/O and no mutable state.
  */
-
-// ———————————————————————————— quotes → spans ————————————————————————————
 
 /** What a model changes when it "copies" text: runs of whitespace, curly quotes, dashes, ellipses. */
 function foldChar(ch: string): string {
@@ -40,7 +38,7 @@ function folded(text: string, from = 0, to = text.length): { chars: string; offs
  * Exact first; then with whitespace collapsed and typographic quotes and dashes folded, which is what a
  * model changes when it copies a sentence out of a wrapped mail. Searched only inside `within` (the
  * message's own words), so a quote from quoted history or an earlier message is not found. Returns null
- * when the quote is not there: the caller drops the statement rather than citing text nobody wrote.
+ * when the quote is not there: the caller drops the claim rather than citing text nobody wrote.
  */
 export function locateQuote(text: string, quote: string, within?: Span): Span | null {
   const from = within?.start ?? 0;
@@ -69,7 +67,7 @@ export function clip(text: string, max: number): string {
 }
 
 /**
- * A step's fingerprint for the ledger: a hash of its prompt text and of the functions that build the model's turn,
+ * A step's fingerprint: a hash of its prompt text and of the functions that build the model's turn,
  * so an edited prompt or turn is a new run rather than a cached answer to the old one.
  */
 export function fingerprint(...parts: (string | ((...args: never[]) => unknown))[]): string {

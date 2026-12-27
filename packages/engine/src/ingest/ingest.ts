@@ -119,12 +119,19 @@ async function* batches(
     }
     batch.push(entry);
     if (key !== undefined) keys.add(key);
-    chars += "text" in entry && typeof entry.text === "string" ? entry.text.length : 0;
+    chars += entryChars(entry);
     if (batch.length < BATCH_ITEMS && chars < BATCH_CHARS) continue;
     yield batch;
     [batch, keys, chars] = [[], new Set(), 0];
   }
   if (batch.length > 0) yield batch;
+}
+
+function entryChars(entry: IngestItem | ItemProblem): number {
+  if ("problem" in entry || entry.removed) return 0;
+  if (typeof entry.text === "string") return entry.text.length;
+  if (typeof entry.file === "object") return entry.file.base64.length;
+  return 0;
 }
 
 async function takeBatch(run: Run, batch: readonly (IngestItem | ItemProblem)[]): Promise<void> {

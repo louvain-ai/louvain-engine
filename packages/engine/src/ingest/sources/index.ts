@@ -31,8 +31,8 @@ export function openSource(plugins: PluginRegistry, name: string, request: unkno
   return source.open(parsed.data, { fetch: guardedFetch });
 }
 
-/** The configured sources that take items over the server's door, each with its token. */
-export const doorSources = (plugins: PluginRegistry): { name: string; token: string }[] =>
+/** The configured sources that take items over the server's door, each with its optional token. */
+export const doorSources = (plugins: PluginRegistry): { name: string; token?: string }[] =>
   plugins
     .list("source")
     .flatMap((s) => (s.plugin.door ? [{ name: s.name, ...s.plugin.door }] : []));

@@ -2,7 +2,7 @@
   <img src="assets/banner.svg" alt="Louvain Engine" width="760">
 </p>
 
-<h1 align="center">Permission-aware retrieval for enterprise AI.</h1>
+<h1 align="center">Permission-aware retrieval for enterprise AI</h1>
 
 <p align="center">
   Hybrid search over your company’s documents for agents and RAG, with a permission check in every query, from one command.
@@ -24,12 +24,12 @@ fence, and hands it to your agent with its source, self-hosted, over MCP and HTT
 
 <p align="center"><img src="assets/quickstart.svg" alt="A terminal running the quickstart" width="760"></p>
 
-## Retrieval your agents can trust.
+## Built for agents
 
-**Retrieval that scores.** Keywords and meaning search together, so the right document comes first however the
+**Accurate retrieval.** Keywords and meaning search together, so the right document comes first however the
 question is worded. Add a reranker in one line when you want more.
 
-**Permissions built in.** Every query passes a permission check first. Add readers and grant each the collections it
+**Built-in permissions.** Every query passes a permission check first. Add readers and grant each the collections it
 may read, in config; Louvain syncs real permissions from your tools.
 
 **Fits your stack.** MCP tools for your agents, plugins as plain functions, and Postgres underneath. Open source,
@@ -67,7 +67,7 @@ documents the reader may not see.
 
 ## Quickstart
 
-**Four commands to your first search.**
+**Four commands to start**
 
 You need Docker with Compose, Node 22, pnpm 10, curl and network access to Hugging Face for the first build.
 
@@ -211,7 +211,7 @@ configuration ships as one ([Profiles](docs/configuration.md#profiles)).
 | `packages/engine-core` | The contracts every plugin is written against, and the pure code: no I/O |
 | `packages/engine` | Ingest, the fenced reads, search and the tool server |
 | `packages/cli` | `./engine`'s commands: loads `engine.config.ts` and starts the engine |
-| `packages/plugins` | `reader-documents` (PDF, Word, Excel, PowerPoint, OpenDocument, EPUB, RTF, HTML, CSV, mail), `reader-text` (text, Markdown), `reranker-sidecar` (`BAAI/bge-reranker-v2-m3` on your machine, a 2.3 GB download, best with a GPU), `reranker-cohere` (Cohere's Rerank API), `source-http` (an ingest door, off unless configured), `step-redact` (email, phone and card numbers, and patterns you name, redacted before an item is kept) |
+| `packages/plugins` | `reader-documents` (PDF, Word, Excel, PowerPoint, OpenDocument, EPUB, RTF, HTML, CSV, mail), `reader-text` (text, Markdown), `reranker-sidecar` (`BAAI/bge-reranker-v2-m3` on your machine, a 2.3 GB download, best with a GPU), `reranker-cohere` (Cohere's Rerank API), `step-redact` (email, phone and card numbers, and patterns you name, redacted before an item is kept), `answerer-chat` (tool-calling `agent` and OpenAI-compatible `chatCompletions` model client) |
 | `apps/app` | Search and Ask in a browser, at `/app/` |
 | `services` | The embedding sidecar (`Xenova/bge-base-en-v1.5`) and the BM25 keyword sidecar |
 | `examples/` | `sample-corpus` (four invented documents), `agent` (an agent's side of the tools), `an-ingest-source` |
@@ -278,9 +278,12 @@ The engine starts with the two readers, the `folder` and `records` sources, the 
 ## Releases
 
 Every release is on npm: `@louvain/engine-core`, `@louvain/doctext`, `@louvain/embeddings`, `@louvain/netguard`,
-`@louvain/engine`, `@louvain/engine-pg-rebac`, `@louvain/step-redact` and the two file readers, `@louvain/reader-text`
-and `@louvain/reader-documents`, one version for all, and the `louvain-engine` launcher. The keyword index is on
-ghcr.io as `ghcr.io/louvain-ai/bm25`, at the same version, for amd64 and arm64, signed with cosign. release-please
+`@louvain/engine`, `@louvain/engine-pg-rebac` and `@louvain/step-redact`, one version for all, and the
+`louvain-engine` launcher. The two file readers, `@louvain/reader-text` and `@louvain/reader-documents`, are not on
+npm yet: run them from this repository (`packages/plugins/`), as `./engine` and the configuration above do. The
+keyword index is on ghcr.io as `ghcr.io/louvain-ai/bm25`, at the same version, for amd64 and arm64, signed with
+cosign; a host that runs the engine from npm runs that image and points `LOUVAIN_BM25_URL` at it
+([operations](docs/operations.md#a-keyword-index-beside-the-engine-as-a-library)). release-please
 keeps a release pull request from `main`'s conventional commits; merging it tags the release and runs `publish.yml`,
 which builds the tag, packs each package with pnpm and publishes it in dependency order, skipping any version already
 published, and builds the keyword index image on each platform's own runner. npm's trusted publishing authenticates

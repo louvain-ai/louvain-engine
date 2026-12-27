@@ -1,6 +1,5 @@
-import { decayed, fuse, type Viewer } from "@louvain/engine-core";
+import { decayed, fuse, locateQuote, type Viewer } from "@louvain/engine-core";
 import { readsPassageContext } from "../../store/context-mode.js";
-import { locateQuote } from "../../text/words.js";
 import { fence, type ReadContext } from "../fence.js";
 import { agentWritten, instructionLikeRevisions, labelOf, referenceRead } from "../generated.js";
 import { hooksOf } from "../hooks.js";

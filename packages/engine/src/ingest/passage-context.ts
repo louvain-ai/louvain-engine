@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { clip, isObject, str } from "../text/words.js";
+import { clip, isObject, str } from "@louvain/engine-core";
 import { chunkPlaces, headingsOf, pathAt } from "./passage-sections.js";
 
 /**

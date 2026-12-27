@@ -41,6 +41,11 @@
         },
         {
           "type": "json",
+          "path": "packages/plugins/answerer-chat/package.json",
+          "jsonpath": "$.version"
+        },
+        {
+          "type": "json",
           "path": "packages/plugins/step-redact/package.json",
           "jsonpath": "$.version"
         },
@@ -72,11 +77,6 @@
         {
           "type": "json",
           "path": "packages/plugins/reranker-sidecar/package.json",
-          "jsonpath": "$.version"
-        },
-        {
-          "type": "json",
-          "path": "packages/plugins/source-http/package.json",
           "jsonpath": "$.version"
         }
       ]

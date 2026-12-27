@@ -4,4 +4,4 @@
  * from the main door so that a deployment with access rules of its own, which binds its own host, imports the engine
  * without ever loading a resolver that knows none of them.
  */
-export { openHost } from "./host/standalone.js";
+export { openHost, openReadableSet } from "./host/standalone.js";

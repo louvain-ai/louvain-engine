@@ -90,7 +90,8 @@ const args = process.argv.slice(2);
 const expectAt = args.indexOf("--expect");
 const expected = expectAt === -1 ? undefined : args[expectAt + 1];
 const question =
-  args.filter((a, i) => !a.startsWith("--") && i !== expectAt + 1).join(" ") || DEFAULT_QUESTION;
+  args.filter((a, i) => !a.startsWith("--") && (expectAt === -1 || i !== expectAt + 1)).join(" ") ||
+  DEFAULT_QUESTION;
 
 const init = await rpc("initialize", {
   protocolVersion: "2025-06-18",

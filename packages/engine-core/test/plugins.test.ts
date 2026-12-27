@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { join } from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
@@ -158,6 +157,59 @@ describe("a configuration", () => {
     );
   });
 
+  it("names one answer check or none, none by default, and refuses two", async () => {
+    const checker = (name: string) =>
+      definePlugin({
+        kind: "check",
+        name,
+        create: () => ({
+          check: async ({ answer }) => ({ answer, unconfirmed: [] }),
+        }),
+      })();
+    const one = async (config: EngineConfig) =>
+      (await createPluginRegistry(defineEngine(config))).one("check");
+    assert.equal(await one({}), null);
+    assert.equal(await one({ check: null }), null);
+    const ready = await one({ check: checker("ground") });
+    assert.equal(ready?.ready, true);
+    assert.equal(ready?.name, "ground");
+    assert.throws(
+      () =>
+        defineEngine({
+          check: [checker("a"), checker("b")] as unknown as EngineConfig["check"],
+        }),
+      refusal("the configuration names 2 checks; it takes one"),
+    );
+  });
+
+  it("starts tool plugins in order and refuses a non-tool or duplicate plugin name", async () => {
+    const tool = (name: string) =>
+      definePlugin({
+        kind: "tool",
+        name,
+        create: () => ({
+          name,
+          title: name,
+          description: `Tool ${name}`,
+          args: z.strictObject({ id: z.string() }),
+          run: async () => ({ ok: true }),
+        }),
+      })();
+    const registry = await started({ tools: [tool("state_get"), tool("memory_list")] });
+    assert.deepEqual(
+      registry.list("tool").map((t) => t.name),
+      ["state_get", "memory_list"],
+    );
+    assert.throws(
+      () => defineEngine({ tools: [reader("md") as unknown as ReturnType<typeof tool>] }),
+      refusal("the configuration's tools holds a fileReader where a tool belongs"),
+    );
+    assert.throws(
+      () => defineEngine({ tools: [tool("state_get"), tool("state_get")] }),
+      refusal(`the configuration's tools names "state_get" twice`),
+    );
+  });
+
   it("is a value: two registries made from two configurations share nothing", async () => {
     assert.deepEqual(
       [await names({ readers: [reader("pdf")] }), await names({ readers: [reader("md")] })],
@@ -171,13 +223,19 @@ describe("a newcomer's first errors, each one exact sentence", () => {
     assert.throws(
       () => defineEngine({ translator: [] } as EngineConfig),
       refusal(
-        `a configuration has no "translator"; it names readers, reranker, sources, surfaces, steps, answerer, settings, grants`,
+        `a configuration has no "translator"; it names readers, reranker, sources, surfaces, steps, tools, answerer, check, settings, grants`,
       ),
     );
     assert.throws(
       () => defineEngine({ readableSet: {} } as EngineConfig),
       refusal(
         `"readableSet" is a host binding, not a plugin: it is bound in code, never in a configuration`,
+      ),
+    );
+    assert.throws(
+      () => defineEngine({ meter: {} } as EngineConfig),
+      refusal(
+        `"meter" is a host binding, not a plugin: it is bound in code, never in a configuration`,
       ),
     );
   });

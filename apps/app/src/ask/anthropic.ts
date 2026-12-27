@@ -1,5 +1,5 @@
 import Anthropic from "@anthropic-ai/sdk";
-import type { AssistantMessage, Message, Model, ModelEvent, Turn } from "./model.js";
+import type { AssistantMessage, Message, Model, ModelEvent, Turn } from "@louvain/answerer-chat";
 
 /**
  * Anthropic's Messages API as a `Model`: one streamed turn, with the person's own key. The model's whole reply is the

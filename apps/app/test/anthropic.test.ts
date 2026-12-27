@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { after, before, it } from "node:test";
+import type { ModelEvent, Turn } from "@louvain/answerer-chat";
 import { anthropic } from "../src/ask/anthropic.js";
-import type { ModelEvent, Turn } from "../src/ask/model.js";
 
 /**
  * Anthropic's model against a stand-in for the Messages API that streams what the real one does: the request it

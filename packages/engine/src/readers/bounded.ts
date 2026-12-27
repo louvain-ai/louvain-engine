@@ -83,9 +83,29 @@ export async function readFileBounded(
   if (!reader) return { read: false, reason: "no reader for this type" };
   const opened = readRegularFile(file.path, l);
   if ("refused" in opened) return { read: false, reason: opened.refused };
+  return runReader({ bytes: opened.bytes, name: file.name, mtime: opened.mtime }, reader, l);
+}
+
+/** One in-memory file through one reader, inside every bound (byte cap, deadline, chars, NUL strip, empty). */
+export async function readBytesBounded(
+  file: { bytes: Uint8Array; name: string },
+  reader: FileReader | undefined,
+  limits: Partial<Limits> = {},
+): Promise<FileOutcome> {
+  const l = { ...DEFAULT_LIMITS, ...limits };
+  if (!reader) return { read: false, reason: "no reader for this type" };
+  if (file.bytes.byteLength > l.maxBytes) return { read: false, reason: "too-large" };
+  return runReader({ bytes: file.bytes, name: file.name, mtime: new Date(0) }, reader, l);
+}
+
+async function runReader(
+  input: { bytes: Uint8Array; name: string; mtime: Date },
+  reader: FileReader,
+  limits: Limits,
+): Promise<FileOutcome> {
   let got: unknown;
   try {
-    got = await raced(() => reader.read(opened.bytes, file.name), l.deadlineMs);
+    got = await raced(() => reader.read(input.bytes, input.name), limits.deadlineMs);
   } catch (err) {
     // swallowed: a reader that throws or overruns costs this file, named by its reason; the load goes on.
     return {
@@ -94,7 +114,7 @@ export async function readFileBounded(
       reason: err instanceof Deadline ? "reader timed out" : "reader failed",
     };
   }
-  return outcomeOf(got, { reader: reader.name, maxChars: l.maxChars, mtime: opened.mtime });
+  return outcomeOf(got, { reader: reader.name, maxChars: limits.maxChars, mtime: input.mtime });
 }
 
 /** The reader's call raced against its deadline: `Deadline` past it, and the timer cleared however it ends. */

@@ -39,4 +39,8 @@ export type AnswerEvent =
   | {
       readonly type: "done";
       readonly usage?: { readonly inputTokens: number; readonly outputTokens: number };
+      /** Whether an `AnswerCheck` plugin confirmed this answer (`false` when none ran or it did not finish). */
+      readonly checked?: boolean;
+      /** Why the configured check did not confirm the answer, when one was configured. */
+      readonly checkReason?: "timeout" | "error";
     };

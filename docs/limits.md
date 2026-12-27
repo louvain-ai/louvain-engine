@@ -15,12 +15,13 @@ costs only that leg, and the page names it in `degraded`.
 | An item's title, container, author, app, revision | 1,000, 500, 200, 60 and 200 characters | |
 | An item's file path, URL | 4,096 characters each | |
 | A collection's name | 100 characters: letters, digits, dashes, underscores | |
-| An HTTP ingest request | 8 MB and 500 items; one at a time, another is answered 429 | |
+| An HTTP ingest request | 8 MB (up to 64 MB) and 500 items; serialised per organisation under a server-wide cap (4 by default), another is answered 429 | `LOUVAIN_INGEST_MAX_BYTES`; `LOUVAIN_INGEST_CONCURRENCY` |
 | A token (read or ingest) | at least 32 characters | `LOUVAIN_ENGINE_TOKEN`; the `http()` source's `token` |
 | A folder run's removals | more than 10 items and more than half the collection need `--yes` | |
 | A collection's ingest lease | 5 minutes, renewed while a run works | |
 | A records or request tombstone | 90 days | |
 | A tool call's reply | 60 seconds | `settings.server.toolDeadlineMs` in `engine.config.ts` |
+| One Ask answer (including `AnswerCheck`, if configured) | 120 seconds (1 to 300 seconds) | `settings.server.askDeadlineMs` in `engine.config.ts` |
 | A ranked page | 24 documents, the first 10 in full | |
 | A compact hit's excerpt | 200 characters | |
 | A list-view page | 1 to 100 documents, 50 by default | |

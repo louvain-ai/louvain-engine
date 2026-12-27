@@ -154,6 +154,28 @@ const AtLoad = z.object({
   LOUVAIN_ENGINE_INGEST_TOKEN: raw.describe(
     "The HTTP door's token, as engine.config.ts hands it to http(); set alone, it opens nothing.",
   ),
+  LOUVAIN_INGEST_CONCURRENCY: z
+    .preprocess(blank, z.coerce.number().int().min(1).default(4))
+    .catch((c) => {
+      throw refusal("LOUVAIN_INGEST_CONCURRENCY", c.input, 1);
+    })
+    .describe("The most concurrent HTTP door ingests across organisations (4)."),
+  LOUVAIN_INGEST_MAX_BYTES: z
+    .preprocess(
+      blank,
+      z.coerce
+        .number()
+        .int()
+        .min(1)
+        .max(64 * 1024 * 1024)
+        .default(8 * 1024 * 1024),
+    )
+    .catch((c) => {
+      throw new Error(
+        `LOUVAIN_INGEST_MAX_BYTES must be an integer between 1 and ${64 * 1024 * 1024}, got "${c.input}"`,
+      );
+    })
+    .describe("The largest HTTP door request body, in bytes (8 MB, at most 64 MB)."),
   LOUVAIN_ENGINE_PUBLIC_ORIGIN: raw.describe(
     "The origin of a proxy in front of the tool server's pages.",
   ),

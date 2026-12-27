@@ -90,5 +90,5 @@ server. Search sends nothing to a model.
 | `LOUVAIN_APP_ASK_ROUNDS` | 6 (1 to 10) | Model turns one answer may take |
 | `LOUVAIN_APP_ASK_TOKENS` | 100000 (20000 to 400000) | Tokens one answer may spend across its turns |
 
-Twelve searches and reads and two minutes an answer are fixed. The answer is drawn so that nothing in it can become a
-link, an image or a script.
+Twelve searches and reads an answer are fixed, and each answer has 120 seconds by default (`settings.server.askDeadlineMs`
+in `engine.config.ts`, 1 to 300 seconds). The answer is drawn so that nothing in it can become a link, an image or a script.

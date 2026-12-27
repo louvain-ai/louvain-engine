@@ -9,6 +9,31 @@ tool's output or the configuration; its entry says how.
 
 ### Added
 
+- **Four named layer doors on `@louvain/engine`: `fence`, `search`, `records`, and `ask`** (plus nine pure text helpers
+  in `@louvain/engine-core`). What a layer built on the engine needs to write its own fenced reads over the engine's
+  store, grouped by role: `@louvain/engine/fence` (`fence`, `narrow`, `readsNothing`, `readContextOf`, `fenced`,
+  `readableRows`, `bounded`, `Instant`, stored-set helpers, `Queryable`, `UUID`, versions), `@louvain/engine/search`
+  (`Evidence`, `Speaker`, embedder, passage search and leg contracts, query vectors, keyword index),
+  `@louvain/engine/records` (`readRevision`, `revisionSummaries`, `revisionWindow`, `relatedRevisions`,
+  `conversationOf`, `precisionsOf`), and `@louvain/engine/ask` (deadline, abort, settings and phase context). Like the
+  main door, none opens anything while it loads. `openReadableSet` joins `openHost` on `@louvain/engine/open-host`.
+
+- **A Python version of the example agent**, `examples/agent/agent.py`: the same steps as `agent.ts` with only the
+  standard library. From a contribution by @khoap1220-hue.
+
+### Changed
+
+- The sidecars run onnxruntime 1.32.0, tantivy 0.27.0, transformers 5.27.1 and torch 2.16.0. Search results keep their
+  order, and an existing keyword index opens as it is. The local reranker never fetches model code as it loads.
+
+### Fixed
+
+- `examples/agent/agent.ts` asked its default question when given one without `--expect`.
+
+## [0.6.0] - 2026-12-05
+
+### Added
+
 - **Many orgs in one database.** A host that serves many workspaces from one database makes an org per workspace and
   names it per request and per ingest; the engine never decides which org a request belongs to, and a single-org
   install names none and reads in `default` as before.
@@ -49,7 +74,9 @@ tool's output or the configuration; its entry says how.
   host that runs the engine from npm no longer builds the sidecar itself to get the keyword leg.
 - **The file readers on npm.** `@louvain/reader-text` (plain text and Markdown) and `@louvain/reader-documents` (PDF,
   office and OpenDocument formats, EPUB, RTF, HTML, CSV, mail and more, through `@louvain/doctext`) are published with
-  the other libraries, so a host that runs the engine as a library can read files, not only records.
+  the other libraries, so a host that runs the engine as a library can read files, not only records. Their first
+  publish failed at 0.5.0 and again at 0.6.0, so neither is on npm yet; until they are, they run from this
+  repository's `packages/plugins/`.
 
 ## [0.4.0] - 2026-12-05
 

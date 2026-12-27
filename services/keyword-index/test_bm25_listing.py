@@ -1,4 +1,4 @@
-"""The keyword index's DOCUMENT ENTRIES and `/list` (`bm25_listing.py` `listing`): the listing's page, total and facets from the
+"""The keyword index's DOCUMENT ENTRIES, `/list` and `/entries` (`bm25_listing.py` `listing`): the listing's page, total and facets from the
 index, under the fence.
 
 Self-contained, like `test_bm25.py`, whose helpers it uses: a real server on a free port, a temporary index directory.
@@ -16,8 +16,18 @@ Self-contained, like `test_bm25.py`, whose helpers it uses: a real server on a f
   total or a facet; no readable container is an empty listing.
 - An index built before the listing fields refuses a document entry (409), never storing it as a passage, and an index
   an earlier build's listing made still opens and lists nothing until it is rebuilt.
+
+`/entries` (`bm25_listing.py` `entries`, for the engine's reconcile after a schema dropped whole), below `main`:
+- An org's entries are listed in the order of their bytes, every one and only its own: never another workspace's.
+- A page at a time: `next` walks them all, each once, and is null on the last page; `prefix` keeps one kind (`doc:`).
+- An entry deleted is not listed, though its id stays in the term dictionary until its segment merges.
+- An org with no index lists none, and the listing makes no index.
+- A delete that names the org reaches an entry the directory of entries lost; one by ids alone leaves it, as before.
+- Ids only: no text, title or container in the answer. The bearer guards it as it guards `/delete`. A bad ask is a 400.
 """
 
+import json
+import sqlite3
 import subprocess
 import sys
 import tempfile
@@ -25,7 +35,8 @@ from pathlib import Path
 from urllib.error import HTTPError
 
 sys.path.insert(0, str(Path(__file__).parent))
-from test_bm25 import HOST, check, free_port, org_dir, request, stop, wait_healthy  # noqa: E402
+from bm25_orgs import DIRECTORY, dir_of  # noqa: E402
+from test_bm25 import HOST, check, free_port, org_dir, request, status_of, stop, wait_healthy  # noqa: E402
 
 
 def entry(i: str, day: int, app: str, text: str, *, container: str = "c1", org: str = "o1") -> dict:
@@ -163,7 +174,112 @@ def main() -> None:
             stop(proc)
         older(tmpdir, listing=False)
         older(tmpdir, series=True)
+        entries_main()
         print("ok: test_bm25_listing")
+
+
+AT = "2026-01-01T00:00:00Z"
+TOKEN = "entries-test-token"
+
+
+def held(i: str, org: str, text: str, document: bool = False) -> dict:
+    entry = {"id": i, "org": org, "container": "c1", "occurredAt": AT, "text": text}
+    return {**entry, "kind": "document", "modified": AT, "app": "drive"} if document else entry
+
+
+ALPHA = [
+    held("01JB0000000000000000000003", "alpha", "The pump runs at four bar during the night shift."),
+    held("01JB0000000000000000000001", "alpha", "The canteen menu changes every Monday."),
+    held("01JB0000000000000000000002", "alpha", "Pump maintenance is booked after the audit."),
+    held("doc:d-alpha-1", "alpha", "The pump runs at four bar during the night shift.", document=True),
+    held("doc:d-alpha-2", "alpha", "Pump maintenance is booked after the audit.", document=True),
+]
+BETA = [held("01JB0000000000000000000009", "beta", "pump pump night shift"), held("doc:d-beta", "beta", "x", True)]
+
+
+def entries_server(index_dir: str) -> tuple[subprocess.Popen, str]:
+    port = free_port()
+    proc = subprocess.Popen(
+        [sys.executable, str(Path(__file__).parent / "bm25.py")],
+        env={"PORT": str(port), "LOUVAIN_BM25_DIR": index_dir, "LOUVAIN_BM25_HEAP_MB": "64",
+             "LOUVAIN_SIDECAR_TOKEN": TOKEN},
+        stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+    )
+    base = f"http://{HOST}:{port}"
+    wait_healthy(base, proc)
+    return proc, base
+
+
+def ask(base: str, path: str, body: dict) -> dict:
+    return request(base, "POST", path, body, TOKEN)
+
+
+def walk(base: str, org: str, limit: int, prefix: str = "") -> tuple[list[str], int]:
+    ids: list[str] = []
+    after, pages = None, 0
+    while True:
+        page = ask(base, "/entries", {"org": org, "limit": limit, "prefix": prefix,
+                                      **({"after": after} if after else {})})
+        ids += page["ids"]
+        pages += 1
+        if page["next"] is None:
+            return ids, pages
+        after = page["next"]
+
+
+def entries_listing(base: str) -> None:
+    ask(base, "/index", {"docs": ALPHA + BETA})
+    every = sorted(d["id"] for d in ALPHA)
+    whole = ask(base, "/entries", {"org": "alpha"})
+    check("an org's entries, in the order of their bytes, and only its own", whole["ids"] == every, str(whole))
+    check("one page holds them all: no next", whole["next"] is None)
+    check("ids only: no text, title or container", set(whole) == {"ids", "next"}
+          and "pump" not in json.dumps(whole).lower())
+    paged, pages = walk(base, "alpha", 2)
+    check("two at a time, next walks them all, each once", paged == every and pages == 3, f"{paged} in {pages}")
+    docs, _ = walk(base, "alpha", 1, "doc:")
+    check("prefix doc: keeps the document entries", docs == ["doc:d-alpha-1", "doc:d-alpha-2"], str(docs))
+    ask(base, "/delete", {"ids": ["01JB0000000000000000000002"]})
+    left = ask(base, "/entries", {"org": "alpha"})["ids"]
+    check("an entry deleted is not listed", "01JB0000000000000000000002" not in left and len(left) == 4, str(left))
+
+
+def no_index(base: str, root: Path) -> None:
+    check("an org with no index lists none", ask(base, "/entries", {"org": "gamma"}) == {"ids": [], "next": None})
+    check("and the listing makes no index", not (root / "orgs" / dir_of("gamma")).exists())
+
+
+def lost_directory_row(base: str, root: Path) -> None:
+    lost = "01JB0000000000000000000001"
+    with sqlite3.connect(root / DIRECTORY) as db:
+        db.execute("delete from entry where id = ?", (lost,))
+    ask(base, "/delete", {"ids": [lost]})
+    check("a delete by ids alone misses an entry the directory lost", lost in ask(base, "/entries", {"org": "alpha"})["ids"])
+    ask(base, "/delete", {"ids": [lost], "org": "alpha"})
+    check("a delete naming the org reaches it", lost not in ask(base, "/entries", {"org": "alpha"})["ids"])
+    check("and leaves another workspace's entries", ask(base, "/entries", {"org": "beta"})["ids"]
+          == ["01JB0000000000000000000009", "doc:d-beta"])
+
+
+def refusals(base: str) -> None:
+    check("the bearer guards it", status_of(base, "POST", "/entries", {"org": "alpha"}) == 401)
+    for bad in ({}, {"org": ""}, {"org": "alpha", "limit": 0}, {"org": "alpha", "limit": 10_001},
+                {"org": "alpha", "limit": True}, {"org": "alpha", "after": ""}, {"org": "alpha", "prefix": 3}):
+        check(f"a bad ask is a 400: {bad}", status_of(base, "POST", "/entries", bad, TOKEN) == 400)
+    check("a delete naming an empty org is a 400", status_of(base, "POST", "/delete", {"ids": ["x"], "org": ""}, TOKEN) == 400)
+
+
+def entries_main() -> None:
+    with tempfile.TemporaryDirectory(prefix="bm25-entries-") as tmp:
+        proc, base = entries_server(tmp)
+        try:
+            entries_listing(base)
+            no_index(base, Path(tmp))
+            lost_directory_row(base, Path(tmp))
+            refusals(base)
+        finally:
+            stop(proc)
+    print("ok: test_bm25_entries (in this file)")
 
 
 if __name__ == "__main__":

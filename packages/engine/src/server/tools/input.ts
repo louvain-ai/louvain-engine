@@ -17,6 +17,15 @@ export function toolArgs(
 ): Record<string, unknown> {
   const schema = openToolArgs(name, settings);
   if (!schema) throw new Error(`unknown tool: ${name}`);
+  return parseToolArgs(name, schema, args);
+}
+
+/** Parses `args` against `schema`, throwing a `ToolInputError` sentence on any invalid or stray argument. */
+export function parseToolArgs(
+  name: string,
+  schema: z.ZodObject,
+  args: Record<string, unknown>,
+): Record<string, unknown> {
   const asked = Object.fromEntries(Object.entries(args).filter(([, v]) => v !== undefined));
   const result = schema.safeParse(asked);
   if (result.success) return result.data;

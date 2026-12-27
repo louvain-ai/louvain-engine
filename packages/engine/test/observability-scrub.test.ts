@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { scrubMessage } from "../src/observability/scrub.js";
+import { NO_KEYWORD_INDEX } from "../src/read/keyword/absent.js";
 
 const SECRET = "ZZQX-tenant-secret-renewal-value-8827";
 test("a plain Error carrying a question keeps its static shape only", () => {
@@ -40,4 +41,9 @@ test("only the first line leaves: a second line is a detail, a query or a stack"
 test("a message stays bounded however long the input", () => {
   const out = scrubMessage("x".repeat(5_000));
   assert.ok(out.length <= 201, `length ${out.length}`);
+});
+
+test("the sentence an engine with no keyword index says passes the scrub whole, the image it names included", () => {
+  assert.equal(scrubMessage(NO_KEYWORD_INDEX), NO_KEYWORD_INDEX);
+  assert.match(NO_KEYWORD_INDEX, /ghcr\.io\/louvain-ai\/bm25/);
 });

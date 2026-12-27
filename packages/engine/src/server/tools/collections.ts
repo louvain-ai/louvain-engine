@@ -14,6 +14,7 @@ import type { Queryable } from "../../store/sql.js";
  * (a file or folder shared on its own) is not named at all.
  */
 type ContainerRef = { id: string; name: string };
+type Placement = { readonly container: ContainerRef; readonly collection?: string };
 
 /**
  * A container as a person would name it: the part after `<connector>/<workspace>/` (a folder path, a channel, a
@@ -37,20 +38,20 @@ export function containerName(container: string): string {
   return opaque ? connector : unit;
 }
 
-/** The containers of these documents, as the reader may name them; a document absent from the map names none. */
+/** The containers (and collection, for ingested items) of these documents, as the reader may name them. */
 export async function containersOf(
   context: ReadContext,
   owner: Viewer,
   ids: readonly string[],
-): Promise<Map<string, ContainerRef>> {
+): Promise<Map<string, Placement>> {
   const wanted = [...new Set(ids)];
   if (wanted.length === 0) return new Map();
   const s = await scope(context, { orgId: owner.orgId, principal: owner.principal });
   if (s.containers.length === 0) return new Map();
   return bounded(context, async (q) => {
     // A page names at most a few dozen ids: the set-shaped fence plans in a few ms where `any` estimates every element.
-    const rows = await q<{ id: string; container: string }[]>`
-      select d.id, ce.container
+    const rows = await q<{ id: string; container: string; connector: string; workspace: string }[]>`
+      select d.id, ce.container, d.connector, d.workspace
       ${sourceJoin(q)}
       where ${documentFence(q, s, "unnest")} and r.event_id = d.current_event_id and d.id = any(${wanted}::text[])`;
     const hidden = await belowUnread(
@@ -61,7 +62,13 @@ export async function containersOf(
     return new Map(
       rows
         .filter((row) => !hidden.has(row.container))
-        .map((row) => [row.id, { id: row.container, name: containerName(row.container) }]),
+        .map((row) => [
+          row.id,
+          {
+            container: { id: row.container, name: containerName(row.container) },
+            ...(row.connector === ITEM_FEED && row.workspace ? { collection: row.workspace } : {}),
+          },
+        ]),
     );
   });
 }
@@ -90,11 +97,23 @@ async function belowUnread(q: Queryable, s: Scope, containers: string[]): Promis
 
 type WithId = { id: string } & Record<string, unknown>;
 
-/** Each row with its `container`, where the reader may name it (`containersOf`). */
-export function placed<T extends WithId>(rows: readonly T[], where: Map<string, ContainerRef>) {
+/** Each row with its `container` (and `collection`, for ingested items), where the reader may name it (`containersOf`). */
+export function placed<T extends WithId>(rows: readonly T[], where: Map<string, Placement>) {
   return rows.map((row) => {
-    const container = where.get(row.id);
-    return container ? { ...row, container } : row;
+    const place = where.get(row.id);
+    if (!place) return row;
+    return {
+      ...row,
+      container: place.container,
+      ...(place.collection ? { collection: place.collection } : {}),
+    };
+  });
+}
+
+function withCollectionsOnly<T extends WithId>(rows: readonly T[], where: Map<string, Placement>) {
+  return rows.map((row) => {
+    const collection = where.get(row.id)?.collection;
+    return collection ? { ...row, collection } : row;
   });
 }
 
@@ -105,7 +124,8 @@ export async function withContainers<R extends { sources: unknown[] }>(
   page: R,
 ): Promise<R> {
   const outside = (page as { outsideWindow?: unknown[] }).outsideWindow ?? [];
-  const rows = [...page.sources, ...outside] as WithId[];
+  const loose = (page as { looselyRelated?: unknown[] }).looselyRelated ?? [];
+  const rows = [...page.sources, ...outside, ...loose] as WithId[];
   const where = await containersOf(
     context,
     owner,
@@ -115,5 +135,6 @@ export async function withContainers<R extends { sources: unknown[] }>(
     ...page,
     sources: placed(page.sources as WithId[], where),
     ...(outside.length > 0 ? { outsideWindow: placed(outside as WithId[], where) } : {}),
+    ...(loose.length > 0 ? { looselyRelated: withCollectionsOnly(loose as WithId[], where) } : {}),
   };
 }

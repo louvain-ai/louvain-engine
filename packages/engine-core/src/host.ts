@@ -1,7 +1,8 @@
 /**
- * The host: who may read what and how sidecars are reached, a deployment's answers in one type, handed to the engine it
- * builds (`createEngine`). The readable set is REQUIRED, because a default would be a wider read.
+ * The host: who may read what, how sidecars are reached and how acts are metered, a deployment's answers in one type,
+ * handed to the engine it builds (`createEngine`). The readable set is REQUIRED, because a default would be a wider read.
  */
+import type { Meter } from "./meter.js";
 
 /**
  * A reader's set as a relation: a set-returning SQL function the host registered, and its arguments for one reader.
@@ -54,4 +55,6 @@ export type Host = {
   readableSet: ReadableSetResolver;
   /** How sidecars that are not plain always-up HTTP services are reached (above). OPTIONAL; bound once. */
   endpoints?: SidecarEndpoints;
+  /** How acts that cost are admitted and recorded (`meter.ts`). OPTIONAL; absent, nothing is metered or refused. */
+  meter?: Meter;
 };

@@ -48,6 +48,8 @@ export const Settings = z
       .object({
         /** How long a tool call's reply may take, in milliseconds; work under way runs on. */
         toolDeadlineMs: z.number().int().min(1_000).default(60_000),
+        /** How long one answer (including its answer check, if configured) may take, in milliseconds. */
+        askDeadlineMs: z.number().int().min(1_000).max(300_000).default(120_000),
       })
       .strict()
       .prefault({}),

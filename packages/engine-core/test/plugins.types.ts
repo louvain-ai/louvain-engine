@@ -63,5 +63,53 @@ needy();
 // A configuration names only what it holds, and nothing the host binds.
 // @ts-expect-error the readable set is the host's, never a configuration's
 defineEngine({ readableSet: {} });
+// @ts-expect-error the meter is the host's, never a configuration's
+defineEngine({ meter: {} });
 // @ts-expect-error readers is a list
 defineEngine({ readers: capped({}) });
+
+// A tool plugin must match the Tool contract, and its scope is "read" or "write".
+const okTool = definePlugin({
+  kind: "tool",
+  name: "ok_tool",
+  create: () => ({
+    name: "ok_tool",
+    title: "Ok",
+    description: "Ok tool",
+    args: z.strictObject({ q: z.string() }),
+    scope: "write" as const,
+    metered: "call" as const,
+    run: async (_args, { viewer, writing }) => ({ orgId: viewer.orgId, writer: writing?.writer }),
+  }),
+});
+defineEngine({ tools: [okTool()] });
+definePlugin({
+  kind: "tool",
+  name: "bad_tool",
+  create: () => ({
+    name: "bad_tool",
+    title: "Bad",
+    description: "Bad tool",
+    args: z.strictObject({}),
+    // @ts-expect-error scope must be "read" or "write"
+    scope: "admin",
+    run: async () => ({}),
+  }),
+});
+
+// An answer check plugin matches AnswerCheck and takes one or null.
+const okCheck = definePlugin({
+  kind: "check",
+  name: "ok_check",
+  create: () => ({
+    check: async ({ answer }) => ({ answer, unconfirmed: [] }),
+  }),
+});
+defineEngine({ check: okCheck() });
+defineEngine({ check: null });
+definePlugin({
+  kind: "check",
+  name: "bad_check",
+  // @ts-expect-error check must return CheckedAnswer
+  create: () => ({ check: async () => "ok" }),
+});

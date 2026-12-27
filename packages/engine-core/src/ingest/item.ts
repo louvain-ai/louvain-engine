@@ -20,12 +20,25 @@ const name = (max: number) => z.string().trim().min(1).max(max);
 /** An instant with any offset (`+00:00`, `Z`, `+02:00`), kept in UTC so one moment is always written one way. */
 const instant = z.iso.datetime({ offset: true }).transform((at) => new Date(at).toISOString());
 
+const CarriedFileSchema = z.strictObject({
+  /** Bare file name (no path separators), whose extension chooses the reader. */
+  name: z
+    .string()
+    .trim()
+    .min(1)
+    .max(255)
+    .refine((n) => !/[/\\]/.test(n) && n !== "." && n !== "..", {
+      message: "a carried file name must be a bare file name without path separators",
+    }),
+  base64: z.string().min(1),
+});
+
 const ItemFields = z.strictObject({
   /** The same key is the same document across edits, so it is taken exactly as written. */
   key: z.string().min(1).max(1000),
   text: z.string().max(MAX_ITEM_TEXT_CHARS).optional(),
-  /** A path read through the file readers, inside the folder the host allows. */
-  file: name(4096).optional(),
+  /** A path read inside the folder the host allows, or a carried file `{ name, base64 }` read through configured readers. */
+  file: z.union([name(4096), CarriedFileSchema]).optional(),
   title: z.string().max(1000).optional(),
   kind: z.enum(KINDS).optional(),
   /** A folder inside the collection: a file's directory, a channel, a project. */
@@ -51,7 +64,12 @@ type Meta = Omit<z.infer<typeof ItemFields>, "key" | "text" | "file" | "removed"
 
 export type IngestItem =
   | ({ key: string; text: string; file?: never; removed?: never } & Meta)
-  | ({ key: string; file: string; text?: never; removed?: never } & Meta)
+  | ({
+      key: string;
+      file: string | { name: string; base64: string };
+      text?: never;
+      removed?: never;
+    } & Meta)
   | { key: string; removed: true };
 
 /** What a source could not make into an item, where, and the key it would have had when it knows one. */

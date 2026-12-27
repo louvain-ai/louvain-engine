@@ -11,3 +11,10 @@ export type Admitted = { readonly principal: string; readonly orgId?: string | u
  * reads in, for a host that serves many orgs from one database.
  */
 export type HostReader = string | { readonly principal: string; readonly orgId: string };
+
+/** Who a host's token writes as, where, and into which collections. Absent `orgId`: the default org. */
+export type HostWriter = {
+  readonly principal: string;
+  readonly orgId?: string;
+  readonly collections: readonly string[] | "any";
+};

@@ -280,7 +280,7 @@ test("two embedders share nothing: one's outage, statement and probe are its own
   const seen: string[] = [];
   await withFetch(
     (url) =>
-      url.startsWith("http://down.invalid")
+      new URL(url).hostname === "down.invalid"
         ? new Response(null, { status: 503 })
         : Response.json({
             vectors: [unit()],

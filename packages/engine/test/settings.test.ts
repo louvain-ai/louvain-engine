@@ -15,7 +15,7 @@ test("no settings is every setting at today's default", () => {
     retrieval: { searchQuestion: true },
     keyword: { tiers: true, variants: false, exactBoost: 0 },
     rerank: { window: 30, feed: "passage", passageChars: 3_000, documentChars: 16_000, blend: 0.5 },
-    server: { toolDeadlineMs: 60_000 },
+    server: { toolDeadlineMs: 60_000, askDeadlineMs: 120_000 },
   });
 });
 

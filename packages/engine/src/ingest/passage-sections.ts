@@ -1,5 +1,4 @@
-import { documentTextStart, isHeadingAt } from "../text/document.js";
-import { clip } from "../text/words.js";
+import { clip, documentTextStart, isHeadingAt } from "@louvain/engine-core";
 import type { HeaderDocument } from "./passage-context.js";
 
 /**

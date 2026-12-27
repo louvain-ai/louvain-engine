@@ -127,6 +127,9 @@ const reading = (principal: string) => ({
     bounded: false,
   }),
   answerer: null,
+  ask: () => {
+    throw new Error("no answerer configured");
+  },
 });
 const readers = readerTable([
   { principal: DEFAULT_READER, token: TOKEN },

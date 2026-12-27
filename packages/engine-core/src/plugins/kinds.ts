@@ -7,8 +7,10 @@ export const KINDS = {
   source: "many",
   surface: "many",
   step: "many",
+  tool: "many",
   reranker: "one",
   answerer: "one",
+  check: "one",
 } as const satisfies Record<keyof Contracts, "one" | "many">;
 
 /**

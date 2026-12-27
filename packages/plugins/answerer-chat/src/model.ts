@@ -1,11 +1,13 @@
 /**
- * A model: one turn of a conversation in, its words and then one `done` out. Ask's other contract, the answerer, is
- * `answerer.ts`; a strategy that needs a model takes one (`agent({ model })`).
+ * A model: one turn of a conversation in, its words and then one `done` out. `agent({ model })` drives any `Model`
+ * through the engine's bound tools, and `chatCompletions` is the shipped implementation for OpenAI-compatible APIs.
  */
 
 export type Model = {
   /** For activity and usage reports: the provider and model it runs, never a secret. */
   readonly name: string;
+  /** Optional start check run once when the answerer starts; returns `{ notReady }` naming the missing setting. */
+  start?(): Promise<{ readonly notReady: string } | null> | { readonly notReady: string } | null;
   turn(turn: Turn): AsyncIterable<ModelEvent>;
 };
 
@@ -22,7 +24,7 @@ export type Message =
   | AssistantMessage
   | { readonly role: "tool"; readonly results: readonly ToolResult[] };
 
-/** `carry` is the provider's own record of the turn (Anthropic's thinking), passed back unchanged, read by no one. */
+/** `carry` is a provider's own record of a turn, passed back unchanged and read by no one else. */
 export type AssistantMessage = {
   readonly role: "assistant";
   readonly text: string;

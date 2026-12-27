@@ -32,6 +32,9 @@ export async function askServer(
     tool: run,
     counts: async () => ({ documents: 0, collections: [], bounded: false }),
     answerer: null,
+    ask: () => {
+      throw new Error("no answerer configured");
+    },
   };
   const headers = new Headers();
   for (const [name, value] of Object.entries(asked.headers))
@@ -44,7 +47,7 @@ export async function askServer(
   });
   const sessions = browserSessions(token, { port: 0 });
   const readers = readerTable([{ principal: DEFAULT_READER, token }]);
-  const answering = { readers, writeToken: null, sessions, routes, reading: () => read };
+  const answering = { readers, writers: null, sessions, routes, reading: () => read };
   // Admitted once, before the body, as the server does.
   const admission = admit(answering, asked.method, asked.path.split("?")[0] ?? "/", headers);
   const response = await respond(request, answering, admission);

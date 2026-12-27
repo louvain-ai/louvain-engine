@@ -1,5 +1,4 @@
 import { definePlugin, type Reading, type ReadRoute, type RoutePath } from "@louvain/engine-core";
-import { limitsFrom } from "./ask/limits.js";
 import { askRoute } from "./ask/route.js";
 import { read, search } from "./library.js";
 import { staticFiles } from "./static.js";
@@ -77,7 +76,7 @@ export const app = definePlugin({
         reads("GET", `${MOUNT}/api/status`, status),
         reads("GET", `${MOUNT}/api/search`, searched),
         reads("GET", `${MOUNT}/api/document`, opened),
-        reads("POST", `${MOUNT}/api/ask`, askRoute(limitsFrom(process.env))),
+        reads("POST", `${MOUNT}/api/ask`, askRoute()),
         // Any other data path still needs the sign-in before it is told there is nothing there.
         reads("GET", `${MOUNT}/api/*`, async () => json(404, { error: "not_found" })),
       ],

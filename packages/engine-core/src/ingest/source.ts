@@ -55,7 +55,7 @@ export type SourceTools = { fetch: GuardedFetch };
 export type Source<Request = unknown> = {
   request: z.ZodType<Request>;
   open(request: Request, tools: SourceTools): IngestSource;
-  door?: { token: string };
+  door?: { token?: string };
 };
 
 /** A source with its request's type kept for `open`: `create: () => source({ request, open })`. */

@@ -34,6 +34,9 @@ test("a read route reads in the org the host named for the token, and the defaul
       bounded: false,
     }),
     answerer: null,
+    ask: () => {
+      throw new Error("no answerer configured");
+    },
   });
   const probe: Started<"surface"> = {
     name: "probe",

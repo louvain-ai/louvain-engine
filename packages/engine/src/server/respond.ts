@@ -5,20 +5,21 @@
  * reading bound to that reader, and a write route who writes. The server's own routes (the sign-in, the ingest door)
  * are rows of the same table.
  */
-import type { Route } from "@louvain/engine-core";
+import type { Route, Writing } from "@louvain/engine-core";
 import { withFenceMemo } from "../read/fence-memo.js";
 import type { Admitted } from "./admitted.js";
 import type { BrowserSessions } from "./browser-session.js";
-import { authorized, type Readers } from "./readers.js";
+import type { Readers } from "./readers.js";
 import type { ReadingFor } from "./reading.js";
 import type { RouteTable } from "./routes.js";
+import { sameOrg, type Writers } from "./writers.js";
 
-/** What answering needs: the readers' and the write token, the browser sign-ins, the route table, the engine's reading. */
+/** What answering needs: the readers, optional writers, the browser sign-ins, the route table, the engine's reading. */
 export type Answering = {
   /** Which reader a read token reads as. */
   readers: Readers;
-  /** The write token, which only a write route takes; null when no route writes. */
-  writeToken: string | null;
+  /** Which writer a bearer token writes as; null when no write token or `writerOf` is configured. */
+  writers: Writers | null;
   sessions: BrowserSessions;
   routes: RouteTable;
   reading: ReadingFor;
@@ -26,15 +27,13 @@ export type Answering = {
 
 /**
  * Who a request reads as (null: anyone, for an open route): the name a route is handed and the reader whose fence its
- * reads keep. Or who writes, or the answer that refuses it.
+ * reads keep (plus `writing` when the same bearer also resolves as a writer in the same org). Or who writes, or the
+ * answer that refuses it.
  */
 export type Admission =
-  | { reader: ({ name: string } & Admitted) | null }
-  | { writer: string }
+  | { reader: ({ name: string } & Admitted & { writing?: Writing }) | null }
+  | { writing: Writing }
   | { refused: Response };
-
-/** The one name every holder of the write token writes as. */
-const TOKEN_HOLDER = "token";
 
 /**
  * Who a request reads or writes as, decided before its body is read. A write route takes the write token and nothing
@@ -48,16 +47,26 @@ export function admit(
   path: string,
   headers: Headers,
 ): Admission {
-  const { readers, writeToken, sessions, routes } = answering;
+  const { readers, writers, sessions, routes } = answering;
   const found = routes.match(asRouted(method), path);
   const route = found !== null && "needs" in found ? found : null;
   const given = headers.get("authorization") ?? undefined;
-  if (route?.needs === "write")
-    return writeToken !== null && authorized(given, writeToken)
-      ? { writer: TOKEN_HOLDER }
-      : { refused: unauthorized() };
+  if (route?.needs === "write") {
+    const writing = writers?.fromHeader(given) ?? null;
+    return writing !== null ? { writing } : { refused: unauthorized() };
+  }
   const admitted = readers.fromHeader(given);
-  if (admitted !== null) return { reader: { name: `token ${admitted.principal}`, ...admitted } };
+  if (admitted !== null) {
+    const writer = writers?.fromHeader(given) ?? null;
+    const writing = writer !== null && sameOrg(admitted.orgId, writer.orgId) ? writer : undefined;
+    return {
+      reader: {
+        name: `token ${admitted.principal}`,
+        ...admitted,
+        ...(writing ? { writing } : {}),
+      },
+    };
+  }
   const open = route?.needs === "none";
   if (!open && !(route?.needs === "read" && route.signIn === "cookie"))
     return { refused: unauthorized() };
@@ -84,15 +93,13 @@ export async function respond(
   const bare = withoutCredentials(request);
   if (found.needs === "none") return found.handle(bare);
   if (found.needs === "write")
-    return "writer" in admission
-      ? found.handle(bare, { writer: admission.writer })
-      : unauthorized();
+    return "writing" in admission ? found.handle(bare, admission.writing) : unauthorized();
   const reader = "reader" in admission ? admission.reader : null;
   if (reader === null) return unauthorized();
   // One resolution of the reader for the whole request, however many reads it fences.
   return withFenceMemo(() =>
     found.handle(bare, {
-      ...answering.reading(reader.principal, reader.orgId),
+      ...answering.reading(reader.principal, reader.orgId, reader.writing),
       reader: reader.name,
     }),
   );

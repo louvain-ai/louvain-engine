@@ -50,6 +50,9 @@ test("a route that throws answers internal and leaves a scrubbed line naming it 
     tool: async () => ({}),
     counts: async () => ({ documents: 0, collections: [], bounded: false }),
     answerer: null,
+    ask: () => {
+      throw new Error("no answerer configured");
+    },
   };
   const server = await serve(
     settings,

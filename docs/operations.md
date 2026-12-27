@@ -142,6 +142,8 @@ acme is removed, with everything loaded into it.
 - **`org remove <slug>`** deletes the org and everything loaded into it: its documents, passages, vectors and keyword
   entries. Nothing of it is left to read, which is how a person's data is erased on request. `default` is never
   removed.
+- **`org records [slug]`** lists loaded records in key order (`collection/key`, title, bytes), paged through
+  `listRecords`, in `default` when no slug is named.
 - **`--org <slug>`** on `ingest` and `search` names the org; a slug that is no org's is refused before anything is
   read or written.
 - The tool server serves the default org to its own tokens. A host that serves many orgs over one server names the org
@@ -287,6 +289,30 @@ An upgrade never deletes a document, passage or revision. A database `reindex` c
 ./engine up
 ./engine ingest folder --folder <path>
 ```
+
+## A keyword index beside the engine as a library
+
+`./engine up` runs the keyword index for you. A host that runs the engine from npm runs the published image, the same
+index at the engine's version, and names it to the engine. Without one, the engine says so once in its log, searches
+find by meaning and figures, and a listing by words is empty.
+
+```sh
+docker run -d --name engine-bm25 -p 127.0.0.1:8095:8095 -v engine-bm25:/index \
+  -e LOUVAIN_BM25_ANALYZER=on -e LOUVAIN_SIDECAR_TOKEN="$LOUVAIN_SIDECAR_TOKEN" \
+  ghcr.io/louvain-ai/bm25:<engine version>
+```
+
+Then start the engine with `LOUVAIN_BM25_URL=http://127.0.0.1:8095` and the same `LOUVAIN_SIDECAR_TOKEN`.
+
+- **It is filled as records are loaded.** A record loaded while no index was configured is counted in that load's
+  summary (`keyword.unconfigured`) and has no keyword entry. Once the index is attached, rebuild each org's entries
+  once with `reindexKeywords(engine.writes, orgId)` (or `./engine reindex`). Records loaded after that are indexed as
+  they arrive.
+- **The volume is a cache.** The index is derived from the records in Postgres, so a lost volume costs a reindex, not
+  a document.
+- **It is the one keyword index.** The engine keeps no keyword search inside Postgres to fall back to: Postgres's own
+  ranking finds far fewer of the right documents, so an absent index is said aloud rather than replaced by a weaker
+  one.
 
 ## Back up
 

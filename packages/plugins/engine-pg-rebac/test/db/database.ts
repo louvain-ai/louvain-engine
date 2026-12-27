@@ -20,9 +20,9 @@ const here = dirname(fileURLToPath(import.meta.url));
  * pg_rebac's SQL at the release these tests pin, and its digest (the release's SHA256SUMS line): a moving branch never
  * changes what they test. The asset is the tag's SQL file behind a three-line generated header.
  */
-const RELEASE = "v0.3.0";
-const ASSET = "pg_rebac--0.3.0.sql";
-const DIGEST = "653b7d663999df21305ff98daed3f6816c32cc23beed8111908b9fd478b82f98";
+const RELEASE = "v0.4.0";
+const ASSET = "pg_rebac--0.4.0.sql";
+const DIGEST = "87141226fbf20f891d1c3fdbaccdd09c914ad4a6591f52179bcb5aed8ced6baa";
 
 /** The pinned SQL: the file `PG_REBAC_SQL` names, else fetched from pg_rebac's release; either must match. */
 async function rebacSql(): Promise<string> {

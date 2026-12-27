@@ -23,6 +23,7 @@ export { logOf, telemetryOf } from "./host/given.js";
 // A text cut into the passages it is written as, under a build's own passage rules.
 export { chunk } from "./ingest/cut.js";
 export { ingestFrom } from "./ingest/ingest.js";
+export { listRecords } from "./ingest/list-records.js";
 export { createOrg, deleteOrg, listOrgs, OrgRefused, orgIdOf } from "./ingest/orgs.js";
 export { IngestRefused, OriginRefused } from "./ingest/ownership.js";
 export type { PassageRules } from "./ingest/passage-rules.js";
@@ -37,6 +38,7 @@ export { keywordRetriever } from "./plugins/retriever-keyword/index.js";
 export { vectorRetriever } from "./plugins/retriever-vector/index.js";
 // The shipped plugins a configuration names: sources, retrievers and the MCP surface.
 export { folder } from "./plugins/source-folder/index.js";
+export { http } from "./plugins/source-http/index.js";
 export { records } from "./plugins/source-records/index.js";
 export { mcp } from "./plugins/surface-mcp/index.js";
 // The vector space a workspace is searched in: the current one, or another a build keeps for it (`hooks.spaces`).
@@ -49,7 +51,7 @@ export { queryIn, vectorSpaceFor } from "./read/vector-space.js";
 export type { OtherSpace, VectorSpace, VectorSpaces } from "./read/vector-space-types.js";
 // Ingest: the sources, their file readers, the run and what it prints.
 export { fileReaderLane } from "./readers/index.js";
-export type { Admitted, HostReader } from "./server/admitted.js";
+export type { Admitted, HostReader, HostWriter } from "./server/admitted.js";
 export { IngestDoorRefused, ingestDoor } from "./server/ingest-route.js";
 // Serving: the tool server, its HTTP door, its routes, and the tools it serves.
 export { type ServerOptions, ServerRefused, startToolServer } from "./server/main.js";
