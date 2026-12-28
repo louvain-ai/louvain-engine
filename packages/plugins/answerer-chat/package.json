@@ -1,6 +1,6 @@
 {
   "name": "@louvain/answerer-chat",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "An answerer plugin for Louvain Engine: tool-calling agent over any OpenAI-compatible chat completions endpoint.",
   "license": "Apache-2.0",
   "author": "Louvain AI Ltd",
